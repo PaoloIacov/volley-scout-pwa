@@ -14,6 +14,7 @@ import {
   formazionePredefinita,
   componiFormazione,
   impostaFormazione,
+  giocatoriConvocati,
   liberiConvocati,
   ordinaNumeri,
 } from '../lib/scout-stats.js';
@@ -87,7 +88,11 @@ export default function ScoutSessione() {
   const aggiorna = (next) => setScout(salvaScout(next));
 
   const salvaConvocati = (numeri) => {
+    const rosa = getGiocatori(scout.squadraId);
     const ammessi = new Set(numeri);
+    const convocatiIds = rosa
+      .filter((giocatore) => ammessi.has(giocatore.numeroMaglia) && giocatore.id)
+      .map((giocatore) => String(giocatore.id));
     const limita = (elenco) =>
       Array.isArray(elenco) && numeri.length > 0
         ? elenco.filter((numero) => ammessi.has(numero))
@@ -95,6 +100,7 @@ export default function ScoutSessione() {
     aggiorna({
       ...scout,
       convocati: numeri,
+      convocatiIds: convocatiIds.length > 0 ? convocatiIds : undefined,
       inCampo: limita(scout.inCampo),
       formazioni: Array.isArray(scout.formazioni)
         ? scout.formazioni.map((formazione) => ({
@@ -116,19 +122,14 @@ export default function ScoutSessione() {
   const formazionePerSet = (setN) => {
     if (!scout || scout.squadraOsservata !== 'propria') return undefined;
     const rosa = getGiocatori(scout.squadraId);
-    const convocati =
-      Array.isArray(scout.convocati) && scout.convocati.length > 0
-        ? new Set(scout.convocati)
-        : null;
-    const disponibili = rosa.filter(
-      (giocatore) => !convocati || convocati.has(giocatore.numeroMaglia),
-    );
-    const numeri = ordinaNumeri(
-      disponibili.map((giocatore) => giocatore.numeroMaglia),
-      scout.ordineGiocatori,
-    );
+    const disponibili = giocatoriConvocati(rosa, scout);
+    const numeriDisponibili = disponibili.map((giocatore) => giocatore.numeroMaglia);
+    const numeri = ordinaNumeri(numeriDisponibili, scout.ordineGiocatori);
     const scelta = formazioneDelSet(scout, setN);
-    const liberi = liberiConvocati(rosa, scout.convocati);
+    const hasConvocati =
+      (Array.isArray(scout.convocatiIds) && scout.convocatiIds.length > 0) ||
+      (Array.isArray(scout.convocati) && scout.convocati.length > 0);
+    const liberi = liberiConvocati(rosa, hasConvocati ? numeriDisponibili : undefined);
     if (!scelta) return formazionePredefinita([...numeri, ...liberi], rosa);
     // Compatibilità con le formazioni salvate prima del doppio libero: i
     // liberi eventualmente presenti vengono comunque integrati con tutti
@@ -195,8 +196,14 @@ export default function ScoutSessione() {
     // La modale restituisce solo i 6 di movimento: i liberi convocati
     // (fino a due) vengono aggiunti sempre, in fondo alla formazione.
     const rosa = getGiocatori(scout.squadraId);
+    const hasConvocati =
+      (Array.isArray(scout.convocatiIds) && scout.convocatiIds.length > 0) ||
+      (Array.isArray(scout.convocati) && scout.convocati.length > 0);
+    const convocatiNumeri = hasConvocati
+      ? giocatoriConvocati(rosa, scout).map((g) => g.numeroMaglia)
+      : undefined;
     const formazione = componiFormazione(
-      [...numeri, ...liberiConvocati(rosa, scout.convocati)],
+      [...numeri, ...liberiConvocati(rosa, convocatiNumeri)],
       rosa,
     );
     aggiorna({
@@ -279,9 +286,23 @@ export default function ScoutSessione() {
    */
   const registra = (numero, azione, esito, setN = scout.setCorrente) => {
     const punti = puntiPerEsito(esito, azione);
+    const giocatore =
+      scout.squadraOsservata === 'propria'
+        ? getGiocatori(scout.squadraId).find((g) => Number(g.numeroMaglia) === Number(numero))
+        : null;
     aggiorna({
       ...scout,
-      azioni: [...scout.azioni, { ts: Date.now(), set: setN, numero, azione, esito }],
+      azioni: [
+        ...scout.azioni,
+        {
+          ts: Date.now(),
+          set: setN,
+          numero,
+          ...(giocatore?.id ? { giocatoreId: String(giocatore.id) } : {}),
+          azione,
+          esito,
+        },
+      ],
       sets: applicaPunti(scout.sets, setN, punti.nostro, punti.loro),
     });
   };
@@ -383,6 +404,12 @@ export default function ScoutSessione() {
 
   const squadra = getSquadra(scout.squadraId);
   const giocatori = getGiocatori(scout.squadraId);
+  const hasConvocati =
+    (Array.isArray(scout.convocatiIds) && scout.convocatiIds.length > 0) ||
+    (Array.isArray(scout.convocati) && scout.convocati.length > 0);
+  const convocatiNumeri = hasConvocati
+    ? giocatoriConvocati(giocatori, scout).map((g) => g.numeroMaglia)
+    : undefined;
   const formazione = formazionePerSet(scout.setCorrente);
   const osservata =
     scout.squadraOsservata === 'propria' ? (squadra?.nome ?? 'La mia squadra') : 'Avversaria';
@@ -507,7 +534,7 @@ export default function ScoutSessione() {
         open={setFormazione !== null}
         numeroSet={setFormazione ?? scout.setCorrente}
         giocatori={giocatori}
-        convocati={scout.convocati}
+        convocati={convocatiNumeri}
         iniziale={formazioneIniziale}
         onCancel={() => setSetFormazione(null)}
         onConfirm={confermaFormazione}
@@ -517,7 +544,7 @@ export default function ScoutSessione() {
         open={modificaConvocati}
         tipo={scout.tipo}
         giocatori={giocatori}
-        convocati={scout.convocati}
+        convocati={convocatiNumeri}
         onCancel={() => setModificaConvocati(false)}
         onConfirm={salvaConvocati}
       />

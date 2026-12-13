@@ -206,6 +206,60 @@ function cellaVuota() {
   return { tot: 0, '#': 0, '+': 0, '-': 0, '=': 0 };
 }
 
+function chiaveGiocatore(giocatore) {
+  return giocatore?.id ? `id:${giocatore.id}` : `num:${Number(giocatore?.numeroMaglia)}`;
+}
+
+function mappaRosa(giocatori) {
+  const rosa = Array.isArray(giocatori) ? giocatori : [];
+  const perId = new Map();
+  const perNumero = new Map();
+  rosa.forEach((giocatore) => {
+    if (!giocatore) return;
+    if (giocatore.id) perId.set(String(giocatore.id), giocatore);
+    perNumero.set(Number(giocatore.numeroMaglia), giocatore);
+  });
+  return { rosa, perId, perNumero };
+}
+
+function giocatoreDaAzione(azione, perId, perNumero) {
+  if (azione?.giocatoreId) {
+    return perId.get(String(azione.giocatoreId)) ?? null;
+  }
+  return perNumero.get(Number(azione?.numero)) ?? null;
+}
+
+/**
+ * True se l'azione appartiene al giocatore indicato: privilegia l'id univoco
+ * stabile (`giocatoreId`) e usa il numero di maglia solo per le azioni
+ * precedenti che non hanno ancora un id associato.
+ */
+export function azioneAppartieneAGiocatore(azione, giocatore) {
+  if (!azione || !giocatore) return false;
+  if (azione.giocatoreId) {
+    return Boolean(giocatore.id) && String(azione.giocatoreId) === String(giocatore.id);
+  }
+  return Number(azione.numero) === Number(giocatore.numeroMaglia);
+}
+
+/**
+ * Giocatori convocati per lo scout: privilegia `convocatiIds` (stabili ai
+ * cambi di numero di maglia), poi `convocati` (numeri di maglia); se assenti
+ * o vuoti restituisce l'intera rosa.
+ */
+export function giocatoriConvocati(giocatori, scout) {
+  const rosa = Array.isArray(giocatori) ? giocatori : [];
+  if (Array.isArray(scout?.convocatiIds) && scout.convocatiIds.length > 0) {
+    const ids = new Set(scout.convocatiIds.map(String));
+    return rosa.filter((giocatore) => giocatore?.id && ids.has(String(giocatore.id)));
+  }
+  if (Array.isArray(scout?.convocati) && scout.convocati.length > 0) {
+    const numeri = new Set(scout.convocati.map(Number));
+    return rosa.filter((giocatore) => numeri.has(Number(giocatore.numeroMaglia)));
+  }
+  return rosa;
+}
+
 /**
  * Sintesi di un giocatore (o dei totali di squadra) a partire dalle celle per
  * azione restituite da `costruisciRiepilogo`.
@@ -249,14 +303,13 @@ export function sintesiCelle(celle) {
  * }}
  */
 export function statisticheGiocatore(giocatore, scouts = []) {
-  const numero = Number(giocatore?.numeroMaglia) || 0;
   const celle = Object.fromEntries(AZIONI.map((azione) => [azione.id, cellaVuota()]));
   const partite = [];
 
   (Array.isArray(scouts) ? scouts : []).forEach((scout) => {
     if (!scout || scout.squadraOsservata === 'avversaria') return;
-    const azioni = (Array.isArray(scout.azioni) ? scout.azioni : []).filter(
-      (azione) => Number(azione.numero) === numero,
+    const azioni = (Array.isArray(scout.azioni) ? scout.azioni : []).filter((azione) =>
+      azioneAppartieneAGiocatore(azione, giocatore),
     );
     if (azioni.length === 0) return;
 
@@ -332,57 +385,86 @@ export function ordinaNumeri(numeri, ordine) {
  */
 export function costruisciRiepilogo(scout, giocatori, setN = null) {
   const osservaRosa = scout.squadraOsservata === 'propria';
-  const rosa = Array.isArray(giocatori) ? giocatori : [];
+  const { rosa, perId, perNumero } = mappaRosa(giocatori);
   const azioni =
     setN === null || setN === undefined
       ? scout.azioni
       : scout.azioni.filter((azione) => Number(azione.set) === Number(setN));
-  const nomi = new Map(
-    rosa.map((giocatore) => [
-      giocatore.numeroMaglia,
-      `${giocatore.nome ?? ''} ${giocatore.cognome ?? ''}`.trim(),
-    ]),
-  );
 
   // Chi compare: la rosa convocata (se scoutizziamo la nostra squadra)
-  // + ogni numero che ha registrato azioni.
-  const numeri = new Set();
+  // + ogni giocatore/numero che ha registrato azioni.
+  const voci = new Map();
+  const assicuraVoce = (chiave, numero, nome = '', giocatoreId = undefined) => {
+    if (!voci.has(chiave)) {
+      voci.set(chiave, {
+        numero: Number(numero),
+        nome,
+        ...(giocatoreId ? { giocatoreId } : {}),
+        celle: Object.fromEntries(AZIONI.map((azione) => [azione.id, cellaVuota()])),
+      });
+    }
+    return voci.get(chiave);
+  };
+
   if (osservaRosa) {
-    const convocati =
-      Array.isArray(scout.convocati) && scout.convocati.length > 0
-        ? new Set(scout.convocati)
-        : null;
-    rosa.forEach((giocatore) => {
-      if (!convocati || convocati.has(giocatore.numeroMaglia)) {
-        numeri.add(giocatore.numeroMaglia);
-      }
+    giocatoriConvocati(rosa, scout).forEach((giocatore) => {
+      assicuraVoce(
+        chiaveGiocatore(giocatore),
+        giocatore.numeroMaglia,
+        `${giocatore.nome ?? ''} ${giocatore.cognome ?? ''}`.trim(),
+        giocatore.id ? String(giocatore.id) : undefined,
+      );
     });
   }
-  azioni.forEach((azione) => numeri.add(azione.numero));
 
-  const righe = ordinaNumeri([...numeri], scout?.ordineGiocatori).map((numero) => {
-    const celle = Object.fromEntries(AZIONI.map((azione) => [azione.id, cellaVuota()]));
-    azioni
-      .filter((azione) => azione.numero === numero)
-      .forEach((azione) => {
-        const cella = celle[azione.azione];
-        if (!cella) return;
-        cella.tot += 1;
-        if (isEsito(azione.esito)) cella[azione.esito] += 1;
-      });
-    const tot = AZIONI.reduce((somma, azione) => somma + celle[azione.id].tot, 0);
-    // Totali della riga per esito: mantenuti per le sintesi statistiche.
-    const perEsito = Object.fromEntries(
-      ESITI.map(({ id }) => [id, AZIONI.reduce((somma, azione) => somma + celle[azione.id][id], 0)]),
-    );
-    return {
-      numero,
-      nome: (osservaRosa && nomi.get(numero)) || '',
-      celle,
-      tot,
-      perEsito,
-    };
+  azioni.forEach((azione) => {
+    const giocatore = osservaRosa ? giocatoreDaAzione(azione, perId, perNumero) : null;
+    const voce = giocatore
+      ? assicuraVoce(
+          chiaveGiocatore(giocatore),
+          giocatore.numeroMaglia,
+          `${giocatore.nome ?? ''} ${giocatore.cognome ?? ''}`.trim(),
+          giocatore.id ? String(giocatore.id) : undefined,
+        )
+      : assicuraVoce(
+          osservaRosa && azione.giocatoreId
+            ? `id:${azione.giocatoreId}`
+            : `num:${Number(azione.numero)}`,
+          azione.numero,
+          '',
+          osservaRosa && azione.giocatoreId ? String(azione.giocatoreId) : undefined,
+        );
+    const cella = voce.celle[azione.azione];
+    if (!cella) return;
+    cella.tot += 1;
+    if (isEsito(azione.esito)) cella[azione.esito] += 1;
   });
+
+  const ordine = Array.isArray(scout?.ordineGiocatori) ? scout.ordineGiocatori : [];
+  const posizione = new Map(ordine.map((numero, index) => [Number(numero), index]));
+  const pesoOrdine = (numero) =>
+    posizione.has(numero) ? posizione.get(numero) : Number.MAX_SAFE_INTEGER;
+
+  const righe = [...voci.values()]
+    .sort((a, b) => pesoOrdine(a.numero) - pesoOrdine(b.numero) || a.numero - b.numero)
+    .map((voce) => {
+      const tot = AZIONI.reduce((somma, azione) => somma + voce.celle[azione.id].tot, 0);
+      // Totali della riga per esito: mantenuti per le sintesi statistiche.
+      const perEsito = Object.fromEntries(
+        ESITI.map(({ id }) => [
+          id,
+          AZIONI.reduce((somma, azione) => somma + voce.celle[azione.id][id], 0),
+        ]),
+      );
+      return {
+        numero: voce.numero,
+        nome: voce.nome,
+        ...(voce.giocatoreId ? { giocatoreId: voce.giocatoreId } : {}),
+        celle: voce.celle,
+        tot,
+        perEsito,
+      };
+    });
 
   const totali = Object.fromEntries(AZIONI.map((azione) => [azione.id, cellaVuota()]));
   righe.forEach((riga) => {
@@ -459,28 +541,33 @@ export function riconoscimentiPartita(scout, giocatori = [], setN = null) {
       : (Array.isArray(scout?.azioni) ? scout.azioni : []).filter(
           (azione) => Number(azione.set) === Number(setN),
         );
-  const rosa = Array.isArray(giocatori) ? giocatori : [];
-  const giocatorePerNumero = new Map(
-    rosa.map((giocatore) => [Number(giocatore.numeroMaglia), giocatore]),
-  );
-  const perNumero = new Map();
+  const osservaRosa = scout?.squadraOsservata !== 'avversaria';
+  const { perId, perNumero } = mappaRosa(giocatori);
+  const perGiocatore = new Map();
   azioni.forEach((azione) => {
-    const numero = Number(azione.numero);
-    if (!numero || !isAzione(azione.azione) || !isEsito(azione.esito)) return;
-    if (!perNumero.has(numero)) {
-      perNumero.set(numero, Object.fromEntries(AZIONI.map(({ id }) => [id, cellaVuota()])));
+    const numeroAzione = Number(azione.numero);
+    if (!numeroAzione || !isAzione(azione.azione) || !isEsito(azione.esito)) return;
+    const giocatore = osservaRosa ? giocatoreDaAzione(azione, perId, perNumero) : null;
+    const chiave = giocatore
+      ? chiaveGiocatore(giocatore)
+      : osservaRosa && azione.giocatoreId
+        ? `id:${azione.giocatoreId}`
+        : `num:${numeroAzione}`;
+    if (!perGiocatore.has(chiave)) {
+      const numero = giocatore ? Number(giocatore.numeroMaglia) : numeroAzione;
+      perGiocatore.set(chiave, {
+        numero,
+        nome: nomeGiocatore(giocatore, numero),
+        giocatore,
+        celle: Object.fromEntries(AZIONI.map(({ id }) => [id, cellaVuota()])),
+      });
     }
-    const cella = perNumero.get(numero)[azione.azione];
+    const cella = perGiocatore.get(chiave).celle[azione.azione];
     cella.tot += 1;
     cella[azione.esito] += 1;
   });
 
-  const voci = [...perNumero.entries()].map(([numero, celle]) => ({
-    numero,
-    nome: nomeGiocatore(giocatorePerNumero.get(numero), numero),
-    giocatore: giocatorePerNumero.get(numero),
-    celle,
-  }));
+  const voci = [...perGiocatore.values()];
   const perEfficienza = (azione, filtro) => {
     const classifica = voci
       .filter((voce) => (!filtro || filtro(voce.giocatore)) && voce.celle[azione].tot > 0)
@@ -560,34 +647,33 @@ export function riconoscimentiSquadra(scouts, giocatori = []) {
   );
   const azioni = scoutPropri.flatMap((scout) => (Array.isArray(scout.azioni) ? scout.azioni : []));
   const riconoscimenti = riconoscimentiPartita({ azioni }, giocatori);
-  const panchine = new Map((Array.isArray(giocatori) ? giocatori : []).map((giocatore) => [
-    Number(giocatore.numeroMaglia),
-    0,
-  ]));
+  const { rosa, perId, perNumero } = mappaRosa(giocatori);
+  const giocatorePerChiave = new Map(rosa.map((giocatore) => [chiaveGiocatore(giocatore), giocatore]));
+  const panchine = new Map(rosa.map((giocatore) => [chiaveGiocatore(giocatore), 0]));
   scoutPropri.forEach((scout) => {
-    const convocati =
-      Array.isArray(scout.convocati) && scout.convocati.length > 0
-        ? scout.convocati
-        : (Array.isArray(giocatori) ? giocatori : []).map((giocatore) => giocatore.numeroMaglia);
-    const rilevati = new Set(
-      (Array.isArray(scout.azioni) ? scout.azioni : []).map((azione) => Number(azione.numero)),
-    );
-    convocati.forEach((numero) => {
-      const n = Number(numero);
-      if (panchine.has(n) && !rilevati.has(n)) panchine.set(n, panchine.get(n) + 1);
+    const convocati = giocatoriConvocati(rosa, scout);
+    const rilevati = new Set();
+    (Array.isArray(scout.azioni) ? scout.azioni : []).forEach((azione) => {
+      const giocatore = giocatoreDaAzione(azione, perId, perNumero);
+      if (giocatore) rilevati.add(chiaveGiocatore(giocatore));
+    });
+    convocati.forEach((giocatore) => {
+      const chiave = chiaveGiocatore(giocatore);
+      if (panchine.has(chiave) && !rilevati.has(chiave)) {
+        panchine.set(chiave, panchine.get(chiave) + 1);
+      }
     });
   });
   const panchinari = [...panchine.entries()]
-    .map(([numero, partite]) => ({
-      numero,
-      nome: nomeGiocatore(
-        (Array.isArray(giocatori) ? giocatori : []).find(
-          (giocatore) => Number(giocatore.numeroMaglia) === numero,
-        ),
+    .map(([chiave, partite]) => {
+      const giocatore = giocatorePerChiave.get(chiave);
+      const numero = Number(giocatore?.numeroMaglia) || 0;
+      return {
         numero,
-      ),
-      partite,
-    }))
+        nome: nomeGiocatore(giocatore, numero),
+        partite,
+      };
+    })
     .filter((voce) => voce.partite > 0)
     .sort((a, b) => b.partite - a.partite || a.numero - b.numero);
   return {

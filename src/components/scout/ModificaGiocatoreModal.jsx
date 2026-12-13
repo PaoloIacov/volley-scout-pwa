@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Minus, Plus, SlidersHorizontal } from 'lucide-react';
-import { AZIONI, ESITI } from '../../lib/scout-stats.js';
+import { AZIONI, ESITI, azioneAppartieneAGiocatore } from '../../lib/scout-stats.js';
 import { Button, Modal } from '../ui.jsx';
 
 export default function ModificaGiocatoreModal({
   open,
   numero,
+  giocatoreId,
   nome = '',
   scout,
   onClose,
@@ -15,10 +16,10 @@ export default function ModificaGiocatoreModal({
   const [setN, setSetN] = useState(String(scout?.setCorrente ?? 1));
   const azioni = useMemo(
     () =>
-      (Array.isArray(scout?.azioni) ? scout.azioni : []).filter(
-        (azione) => Number(azione.numero) === Number(numero),
+      (Array.isArray(scout?.azioni) ? scout.azioni : []).filter((azione) =>
+        azioneAppartieneAGiocatore(azione, { id: giocatoreId, numeroMaglia: numero }),
       ),
-    [scout, numero],
+    [scout, numero, giocatoreId],
   );
 
   const conta = (azione, esito) =>

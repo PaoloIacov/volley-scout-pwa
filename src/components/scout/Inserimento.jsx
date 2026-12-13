@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useToast } from '../Toast.jsx';
 import { Button, Card } from '../ui.jsx';
-import { AZIONI, ESITI, ESITO_CLASSI, IN_CAMPO_LIBERI, IN_CAMPO_MOVIMENTO, isLibero, ordinaNumeri } from '../../lib/scout-stats.js';
+import { AZIONI, ESITI, ESITO_CLASSI, IN_CAMPO_LIBERI, IN_CAMPO_MOVIMENTO, giocatoriConvocati, isLibero, ordinaNumeri } from '../../lib/scout-stats.js';
 
 const LABEL_AZIONE = Object.fromEntries(AZIONI.map((azione) => [azione.id, azione.label]));
 const LABEL_ESITO = Object.fromEntries(ESITI.map((esito) => [esito.id, esito.label]));
@@ -52,15 +52,17 @@ export default function Inserimento({
   const toast = useToast();
 
   const osservaRosa = scout.squadraOsservata === 'propria' && giocatori.length > 0;
-  const convocati =
-    Array.isArray(scout.convocati) && scout.convocati.length > 0 ? new Set(scout.convocati) : null;
   const base = osservaRosa
-    ? giocatori
-        .filter((giocatore) => !convocati || convocati.has(giocatore.numeroMaglia))
-        .map((giocatore) => giocatore.numeroMaglia)
+    ? giocatoriConvocati(giocatori, scout).map((giocatore) => giocatore.numeroMaglia)
     : Array.from({ length: 20 }, (_, index) => index + 1);
   // L'ordine personalizzato dal riepilogo vale anche qui.
   const numeri = ordinaNumeri([...new Set(base)], scout.ordineGiocatori);
+  const numeroPerId = new Map(
+    giocatori.filter((g) => g?.id).map((g) => [String(g.id), g.numeroMaglia]),
+  );
+  const numeroEvento = (evento) =>
+    (osservaRosa && evento?.giocatoreId && numeroPerId.get(String(evento.giocatoreId))) ??
+    evento?.numero;
   const cognomi = new Map(
     giocatori.map((giocatore) => [giocatore.numeroMaglia, giocatore.cognome || giocatore.nome]),
   );
@@ -372,7 +374,7 @@ export default function Inserimento({
                 </>
               ) : (
                 <>
-                  Ultimo: <span className="font-semibold text-ink">N. {ultimo.numero}</span> ·{' '}
+                  Ultimo: <span className="font-semibold text-ink">N. {numeroEvento(ultimo)}</span> ·{' '}
                   {LABEL_AZIONE[ultimo.azione]} · {LABEL_ESITO[ultimo.esito]}
                 </>
               )
@@ -438,7 +440,7 @@ export default function Inserimento({
                     className="flex items-center gap-2 rounded-xl border border-line bg-panel-2 px-3 py-2"
                   >
                     <span className="w-10 shrink-0 text-sm font-bold text-ink">
-                      N. {evento.numero}
+                      N. {numeroEvento(evento)}
                     </span>
                     <span className="truncate text-sm text-ink-soft">
                       {LABEL_AZIONE[evento.azione]}
@@ -450,7 +452,7 @@ export default function Inserimento({
                     </span>
                     <button
                       type="button"
-                      aria-label={`Rimuovi azione N. ${evento.numero}`}
+                      aria-label={`Rimuovi azione N. ${numeroEvento(evento)}`}
                       onClick={() => onRimuoviAzione(evento.id)}
                       className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute transition-colors hover:bg-panel hover:text-accent-text"
                     >

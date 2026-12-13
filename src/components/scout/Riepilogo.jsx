@@ -12,6 +12,7 @@ import {
   contaGenerici,
   erroriAvversariPerSet,
   genericiPerSet,
+  giocatoriConvocati,
   numeriLiberi,
 } from '../../lib/scout-stats.js';
 
@@ -112,13 +113,9 @@ export default function Riepilogo({
     : righe;
 
   // Panchina: convocati che non sono in campo nel set attivo.
-  const convocati =
-    Array.isArray(scout.convocati) && scout.convocati.length > 0
-      ? new Set(scout.convocati)
-      : null;
-  const numeriRosa = giocatori
-    .filter((giocatore) => !convocati || convocati.has(giocatore.numeroMaglia))
-    .map((giocatore) => giocatore.numeroMaglia);
+  const numeriRosa = giocatoriConvocati(giocatori, scout).map(
+    (giocatore) => giocatore.numeroMaglia,
+  );
   const panchina = inFormazione
     ? numeriRosa.filter((numero) => !formazione.includes(numero))
     : [];

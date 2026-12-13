@@ -11,6 +11,7 @@ import {
 import {
   costruisciRiepilogoCumulativo,
   riconoscimentiSquadra,
+  statisticheGiocatore,
 } from '../lib/scout-stats.js';
 import { SettingsProvider } from '../components/SettingsContext.jsx';
 import { ToastProvider } from '../components/Toast.jsx';
@@ -1693,6 +1694,111 @@ describe('export scout', () => {
     expect(riconoscimenti.topPanchinaro.map((voce) => voce.numero)).toEqual([4, 3, 2]);
     expect(riconoscimenti.topPanchinaro.map((voce) => voce.partite)).toEqual([3, 2, 1]);
     expect(riconoscimenti).not.toHaveProperty('migliorPanchinaro');
+  });
+
+  it('mantiene associate le statistiche quando un giocatore cambia numero di maglia', () => {
+    const rosa = [
+      { id: 'g-lestini', nome: 'Francesco', cognome: 'Lestini', numeroMaglia: 3, ruolo: 'schiacciatore' },
+      { id: 'g-nuovo', nome: 'Marco', cognome: 'Bianchi', numeroMaglia: 88, ruolo: 'schiacciatore' },
+    ];
+    const scoutVecchio = {
+      id: 'sc-old',
+      data: '2026-11-01',
+      avversario: 'Sales',
+      squadraOsservata: 'propria',
+      convocati: [88],
+      convocatiIds: ['g-lestini'],
+      azioni: [
+        { id: 'a1', ts: 1, set: 1, numero: 88, giocatoreId: 'g-lestini', azione: 'attacco', esito: '#' },
+        { id: 'a2', ts: 2, set: 1, numero: 88, giocatoreId: 'g-lestini', azione: 'ricezione', esito: '+' },
+      ],
+    };
+    const scoutNuovo = {
+      id: 'sc-new',
+      data: '2026-12-12',
+      avversario: 'Roman Volley Yellow',
+      squadraOsservata: 'propria',
+      convocati: [3, 88],
+      convocatiIds: ['g-lestini', 'g-nuovo'],
+      azioni: [
+        { id: 'a3', ts: 3, set: 1, numero: 3, giocatoreId: 'g-lestini', azione: 'attacco', esito: '#' },
+      ],
+    };
+
+    // Le statistiche del giocatore uniscono vecchio (#88) e nuovo (#3) numero tramite id.
+    const statsLestini = statisticheGiocatore(rosa[0], [scoutVecchio, scoutNuovo]);
+    expect(statsLestini.azioni).toBe(3);
+    expect(statsLestini.sintesi.puntiFatti).toBe(2);
+    expect(statsLestini.partite).toHaveLength(2);
+
+    // Un nuovo giocatore che prende il vecchio #88 non eredita le azioni di Lestini.
+    const statsNuovo = statisticheGiocatore(rosa[1], [scoutVecchio, scoutNuovo]);
+    expect(statsNuovo.azioni).toBe(0);
+
+    // Anche il riepilogo cumulativo e i riconoscimenti uniscono tutto sotto il #3 attuale.
+    const { righe } = costruisciRiepilogoCumulativo([scoutVecchio, scoutNuovo], rosa);
+    expect(righe.find((r) => r.numero === 3).tot).toBe(3);
+    expect(righe.find((r) => r.numero === 88).tot).toBe(0);
+
+    const riconoscimenti = riconoscimentiSquadra([scoutVecchio, scoutNuovo], rosa);
+    expect(riconoscimenti.topPunti[0]).toMatchObject({
+      numero: 3,
+      nome: 'Francesco Lestini',
+      punti: 2,
+    });
+    expect(riconoscimenti.topPanchinaro[0]).toMatchObject({
+      numero: 88,
+      nome: 'Marco Bianchi',
+      partite: 1,
+    });
+  });
+
+  it('collega automaticamente gli id agli scout esistenti quando si cambia numero dal profilo', () => {
+    localStorage.setItem('squadre', JSON.stringify([SQUADRA]));
+    localStorage.setItem('squadraAttiva', JSON.stringify(SQUADRA.id));
+    localStorage.setItem(
+      'giocatori',
+      JSON.stringify([
+        {
+          id: 'g-88',
+          squadraId: SQUADRA.id,
+          nome: 'francesco',
+          cognome: 'lestini',
+          numeroMaglia: 88,
+          ruolo: 'schiacciatore',
+        },
+      ]),
+    );
+    // Scout storico salvato prima dell'introduzione di giocatoreId (solo numero 88).
+    localStorage.setItem(
+      'scout',
+      JSON.stringify([
+        {
+          id: 'sc-legacy',
+          squadraId: SQUADRA.id,
+          data: '2026-11-14',
+          avversario: 'Polas',
+          squadraOsservata: 'propria',
+          convocati: [88],
+          sets: [{ n: 1, nostro: 25, loro: 20 }],
+          azioni: [{ id: 'a1', ts: 1, set: 1, numero: 88, azione: 'attacco', esito: '#' }],
+        },
+      ]),
+    );
+
+    renderAt('/squadra/g-88');
+    expect(screen.getByText('Polas')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Modifica dati/i }));
+    fill(/Numero maglia/i, '3');
+    fireEvent.click(screen.getByRole('button', { name: /Salva/i }));
+
+    // Il numero è cambiato a 3 ma lo scout storico resta visibile sul profilo.
+    expect(screen.getByText('N. 3')).toBeInTheDocument();
+    expect(screen.getByText('Polas')).toBeInTheDocument();
+    const scoutsSalvati = JSON.parse(localStorage.getItem('scout'));
+    expect(scoutsSalvati[0].azioni[0].giocatoreId).toBe('g-88');
+    expect(scoutsSalvati[0].convocatiIds).toEqual(['g-88']);
   });
 
   it('prepara nomi file sicuri e testo PDF compatibile', () => {

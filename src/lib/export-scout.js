@@ -175,16 +175,26 @@ function bloccoRiepilogo(scout, giocatori, righe, totali) {
   // lasciarle nell'ordine del numero. Chi non è in rosa finisce in "Altri".
   // Quando si osserva l'avversaria i numeri non sono i nostri: niente ruoli.
   const usaRuoli = scout?.squadraOsservata !== 'avversaria';
+  const rosa = usaRuoli && Array.isArray(giocatori) ? giocatori : [];
+  const ruoloPerId = new Map(
+    rosa
+      .filter((giocatore) => giocatore?.id)
+      .map((giocatore) => [String(giocatore.id), ruoloCanonico(giocatore?.ruolo)]),
+  );
   const ruoloPerNumero = new Map(
-    (usaRuoli && Array.isArray(giocatori) ? giocatori : []).map((giocatore) => [
+    rosa.map((giocatore) => [
       Number(giocatore?.numeroMaglia),
       ruoloCanonico(giocatore?.ruolo),
     ]),
   );
+  const ruoloRiga = (riga) =>
+    (riga?.giocatoreId && ruoloPerId.get(String(riga.giocatoreId))) ||
+    ruoloPerNumero.get(Number(riga?.numero)) ||
+    '';
   const posizioneRuolo = new Map(ORDINE_RUOLI.map((ruolo, indice) => [ruolo, indice]));
   const ordinaPerRuolo = (a, b) => {
-    const ruoloA = ruoloPerNumero.get(Number(a.numero)) || '';
-    const ruoloB = ruoloPerNumero.get(Number(b.numero)) || '';
+    const ruoloA = ruoloRiga(a);
+    const ruoloB = ruoloRiga(b);
     const posizioneA = posizioneRuolo.get(ruoloA) ?? ORDINE_RUOLI.length;
     const posizioneB = posizioneRuolo.get(ruoloB) ?? ORDINE_RUOLI.length;
     return posizioneA - posizioneB || Number(a.numero) - Number(b.numero);
@@ -195,7 +205,7 @@ function bloccoRiepilogo(scout, giocatori, righe, totali) {
   const gruppiRuolo = [];
   if (usaRuoli) {
     righeOrdinate.forEach((riga) => {
-      const ruolo = ruoloPerNumero.get(Number(riga.numero)) || RUOLO_ALTRI;
+      const ruolo = ruoloRiga(riga) || RUOLO_ALTRI;
       let gruppo = gruppiRuolo[gruppiRuolo.length - 1];
       if (!gruppo || gruppo.ruolo !== ruolo) {
         gruppo = { ruolo, righe: [] };

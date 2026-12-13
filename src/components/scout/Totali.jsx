@@ -468,6 +468,7 @@ export default function Totali({
       <ModificaGiocatoreModal
         open={numeroModifica !== null}
         numero={numeroModifica}
+        giocatoreId={partita.righe.find((riga) => riga.numero === numeroModifica)?.giocatoreId}
         nome={partita.righe.find((riga) => riga.numero === numeroModifica)?.nome}
         scout={scout}
         onClose={() => setNumeroModifica(null)}

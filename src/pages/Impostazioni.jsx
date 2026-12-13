@@ -22,9 +22,9 @@ import {
   Section,
   SegmentedControl,
 } from '../components/ui.jsx';
-import { getTuttiGiocatori, setTuttiGiocatori } from '../services/giocatori.js';
+import { getGiocatori, getTuttiGiocatori, setTuttiGiocatori } from '../services/giocatori.js';
 import { getTuttePartite, setTuttePartite } from '../services/calendario.js';
-import { getTuttiScout, setTuttiScout } from '../services/scout.js';
+import { collegaGiocatoriAgliScout, getTuttiScout, setTuttiScout } from '../services/scout.js';
 import {
   getSquadra,
   getSquadraAttiva,
@@ -178,6 +178,11 @@ export default function Impostazioni() {
     if (payload.giocatori) setTuttiGiocatori(collega(payload.giocatori));
     if (payload.partite) setTuttePartite(collega(payload.partite));
     if (payload.scout) setTuttiScout(collega(payload.scout));
+    if (payload.giocatori || payload.scout) {
+      getSquadre().forEach((squadra) => {
+        collegaGiocatoriAgliScout(squadra.id, getGiocatori(squadra.id));
+      });
+    }
     if (identita) replace(identita); // nelle impostazioni resta il tema
 
     setPendingBackup(null);

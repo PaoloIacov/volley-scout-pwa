@@ -93,6 +93,10 @@ export default function ScoutForm({ open, prefill, squadra, giocatori = [], onCa
   };
 
   const onSubmit = form.handleSubmit((values) => {
+    const convocatiOrdinati = [...convocati].sort((a, b) => a - b);
+    const convocatiIds = giocatori
+      .filter((giocatore) => convocatiOrdinati.includes(giocatore.numeroMaglia) && giocatore.id)
+      .map((giocatore) => String(giocatore.id));
     onSave({
       data: values.data,
       orarioInizio: values.orarioInizio.trim(),
@@ -101,8 +105,11 @@ export default function ScoutForm({ open, prefill, squadra, giocatori = [], onCa
       tipo: values.tipo,
       squadraOsservata: values.squadraOsservata,
       // Convocati solo per la propria rosa (e solo se ce ne sono).
-      ...(values.squadraOsservata === 'propria' && convocati.length > 0
-        ? { convocati: [...convocati].sort((a, b) => a - b) }
+      ...(values.squadraOsservata === 'propria' && convocatiOrdinati.length > 0
+        ? {
+            convocati: convocatiOrdinati,
+            ...(convocatiIds.length > 0 ? { convocatiIds } : {}),
+          }
         : {}),
     });
   });

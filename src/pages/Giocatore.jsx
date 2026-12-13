@@ -12,8 +12,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { useSquadraAttiva } from '../hooks/useSquadre.js';
-import { aggiornaGiocatore, getGiocatore } from '../services/giocatori.js';
-import { getScoutList } from '../services/scout.js';
+import { aggiornaGiocatore, getGiocatore, getGiocatori } from '../services/giocatori.js';
+import { collegaGiocatoriAgliScout, getScoutList } from '../services/scout.js';
 import {
   AZIONI,
   ESITI,
@@ -103,6 +103,11 @@ export default function Giocatore() {
   const nomeCompleto = `${giocatore.nome} ${giocatore.cognome}`.trim();
 
   const handleSave = (dati) => {
+    // Prima di un eventuale cambio numero di maglia, lega gli id stabili
+    // agli scout preesistenti così le statistiche storiche restano collegate.
+    if (Number(dati.numeroMaglia) !== Number(giocatore.numeroMaglia) && giocatore.squadraId) {
+      collegaGiocatoriAgliScout(giocatore.squadraId, getGiocatori(giocatore.squadraId));
+    }
     const aggiornato = aggiornaGiocatore(giocatore.id, dati);
     if (!aggiornato) {
       toast.show('Impossibile aggiornare il giocatore.', 'error');

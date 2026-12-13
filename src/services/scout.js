@@ -28,11 +28,13 @@ function num(value, max = 999) {
 function normalizeAzione(voce) {
   if (!voce || !num(voce.numero)) return null;
   if (!isAzione(voce.azione) || !isEsito(voce.esito)) return null;
+  const giocatoreId = voce.giocatoreId ? String(voce.giocatoreId).trim() : '';
   return {
     id: voce.id ? String(voce.id) : newId(),
     ts: Number(voce.ts) || Date.now(),
     set: Math.max(1, Number(voce.set) || 1),
     numero: num(voce.numero),
+    ...(giocatoreId ? { giocatoreId } : {}),
     azione: voce.azione,
     esito: voce.esito,
   };
@@ -61,6 +63,13 @@ function normalizeConvocati(value) {
   if (!Array.isArray(value)) return undefined;
   const numeri = [...new Set(value.map((n) => num(n)).filter((n) => n > 0))];
   return numeri.length > 0 ? numeri : undefined;
+}
+
+/** Identificativi stabili dei giocatori convocati (undefined = tutta la rosa). */
+function normalizeIdList(value) {
+  if (!Array.isArray(value)) return undefined;
+  const ids = [...new Set(value.map((id) => String(id ?? '').trim()).filter(Boolean))];
+  return ids.length > 0 ? ids : undefined;
 }
 
 function normalizeInCampo(value) {
@@ -119,6 +128,8 @@ function normalizeScout(scout) {
     squadraOsservata: scout?.squadraOsservata === 'avversaria' ? 'avversaria' : 'propria',
     /** Numeri convocati alla gara (undefined = tutta la rosa). */
     convocati: normalizeConvocati(scout?.convocati),
+    /** Identificativi stabili dei convocati (sopravvivono ai cambi di numero di maglia). */
+    convocatiIds: normalizeIdList(scout?.convocatiIds),
     /** Numeri attualmente in campo (undefined = formazione predefinita). */
     inCampo: normalizeInCampo(scout?.inCampo),
     /** Titolari scelti all'inizio di ogni set: `[{ set, numeri }]`. */
@@ -200,4 +211,49 @@ export function setTuttiScout(scouts) {
   const list = isList(scouts).map(normalizeScout);
   writeJSON(STORAGE_KEY, list);
   return list;
+}
+
+/**
+ * Associa in modo stabile gli id dei giocatori della rosa agli scout della
+ * squadra propria che hanno ancora solo il numero di maglia (azioni e
+ * convocati). Va chiamata prima di cambiare il numero di maglia di un
+ * giocatore così i suoi dati storici restano collegati al profilo.
+ */
+export function collegaGiocatoriAgliScout(squadraId, giocatori) {
+  const rosa = Array.isArray(giocatori) ? giocatori.filter((g) => g?.id) : [];
+  if (!squadraId || rosa.length === 0) return;
+  const perNumero = new Map(rosa.map((g) => [Number(g.numeroMaglia), String(g.id)]));
+  const lista = tutti();
+  let modificato = false;
+
+  const aggiornata = lista.map((raw) => {
+    const scout = normalizeScout(raw);
+    if (scout.squadraId !== squadraId || scout.squadraOsservata === 'avversaria') return raw;
+
+    let scoutModificato = false;
+    const azioni = scout.azioni.map((azione) => {
+      if (azione.giocatoreId) return azione;
+      const id = perNumero.get(Number(azione.numero));
+      if (!id) return azione;
+      scoutModificato = true;
+      return { ...azione, giocatoreId: id };
+    });
+
+    let convocatiIds = scout.convocatiIds;
+    if (!convocatiIds && Array.isArray(scout.convocati) && scout.convocati.length > 0) {
+      const ids = [
+        ...new Set(scout.convocati.map((n) => perNumero.get(Number(n))).filter(Boolean)),
+      ];
+      if (ids.length > 0) {
+        convocatiIds = ids;
+        scoutModificato = true;
+      }
+    }
+
+    if (!scoutModificato) return raw;
+    modificato = true;
+    return { ...scout, azioni, ...(convocatiIds ? { convocatiIds } : {}) };
+  });
+
+  if (modificato) writeJSON(STORAGE_KEY, aggiornata);
 }
