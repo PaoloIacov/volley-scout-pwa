@@ -143,20 +143,20 @@ export default function Layout() {
 
       {/* Tab bar mobile */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-panel/90 pb-safe backdrop-blur-lg lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-6 gap-1 px-2 py-2">
+        <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5 px-1 py-1.5">
           {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 [
-                  'flex w-full min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[10px] font-medium transition-colors duration-150',
+                  'flex w-full min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-2 text-[10px] font-medium tracking-tight transition-colors duration-150',
                   isActive ? 'bg-accent/15 text-accent-text' : 'text-ink-mute hover:text-ink',
                 ].join(' ')
               }
             >
-              <Icon size={19} />
-              <span className="w-full truncate text-center">{label}</span>
+              <Icon size={19} className="shrink-0" />
+              <span className="w-full truncate text-center leading-tight">{label}</span>
             </NavLink>
           ))}
         </div>

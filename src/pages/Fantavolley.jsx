@@ -91,6 +91,7 @@ export default function Fantavolley() {
 
   const [tab, setTab] = useState('partite');
   const [aperte, setAperte] = useState(() => new Set());
+  const [classificaAperte, setClassificaAperte] = useState(() => new Set());
   /** { partita, pronostico, adminMode } */
   const [formState, setFormState] = useState(null);
   /** Partita di cui convalidare i Jolly (Admin) */
@@ -150,18 +151,35 @@ export default function Fantavolley() {
 
   const tabs = useMemo(() => {
     const base = [
-      { value: 'partite', label: 'Partite & Pronostici', icon: Sparkles },
+      { value: 'partite', label: 'Partite & Pronostici', shortLabel: 'Partite', icon: Sparkles },
       { value: 'classifica', label: 'Classifica', icon: Trophy },
     ];
-    if (isAdmin) base.push({ value: 'admin', label: 'Gestione Admin', icon: Shield });
+    if (isAdmin) {
+      base.push({
+        value: 'admin',
+        label: 'Gestione Admin',
+        shortLabel: 'Admin',
+        icon: Shield,
+        badge: jollyInAttesaTotali,
+      });
+    }
     return base;
-  }, [isAdmin]);
+  }, [isAdmin, jollyInAttesaTotali]);
 
   const toggleAperta = (partitaId) => {
     setAperte((prev) => {
       const next = new Set(prev);
       if (next.has(partitaId)) next.delete(partitaId);
       else next.add(partitaId);
+      return next;
+    });
+  };
+
+  const toggleClassificaRiga = (utenteId) => {
+    setClassificaAperte((prev) => {
+      const next = new Set(prev);
+      if (next.has(utenteId)) next.delete(utenteId);
+      else next.add(utenteId);
       return next;
     });
   };
@@ -253,23 +271,26 @@ export default function Fantavolley() {
                 const jollyPending = pronosticiPartita.filter(
                   (p) => p.jolly && p.jollyEsito === 'in_attesa',
                 ).length;
+                const mioScore = mioPronostico
+                  ? calcolaPunteggioPronostico(mioPronostico, esito, fanta.regole)
+                  : null;
                 const aperta = aperte.has(partita.id);
                 const puoModificareMio = isAdmin || !esito?.bloccata;
 
                 return (
                   <Card key={partita.id} className="overflow-hidden p-0">
-                    {/* Intestazione partita */}
-                    <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
-                      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent-text">
+                    {/* Intestazione partita: data affiancata al titolo anche su mobile */}
+                    <div className="flex items-start gap-3.5 p-4 sm:p-5">
+                      <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent-text sm:h-14 sm:w-14">
                         <span className="text-lg font-bold leading-none">{day}</span>
-                        <span className="mt-1 text-[10px] font-semibold tracking-widest">
+                        <span className="mt-1 text-[10px] font-semibold uppercase tracking-widest">
                           {month}
                         </span>
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-base font-semibold text-ink sm:text-lg">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                          <h2 className="text-base font-semibold leading-snug text-ink sm:text-lg">
                             vs {partita.avversario}
                           </h2>
                           {esito?.disponibile ? (
@@ -287,86 +308,43 @@ export default function Fantavolley() {
                             </Badge>
                           ) : (
                             <Badge className="bg-info/15 text-info ring-1 ring-info/30">
-                              Pronostici aperti
-                            </Badge>
-                          )}
-                          <Badge className="bg-panel-2 text-ink-soft ring-1 ring-line-strong">
-                            {pronosticiPartita.length}{' '}
-                            {pronosticiPartita.length === 1 ? 'pronostico' : 'pronostici'}
-                          </Badge>
-                          {isAdmin && jollyPending > 0 && (
-                            <Badge className="bg-warn/15 text-warn ring-1 ring-warn/30">
-                              {jollyPending} Jolly da convalidare
+                              Aperti
                             </Badge>
                           )}
                         </div>
-                        <p className="mt-1 text-xs text-ink-mute">
+
+                        <p className="mt-1 text-xs leading-relaxed text-ink-mute">
                           {[shortDate(partita.dataISO), partita.orarioInizio, partita.luogo]
                             .filter(Boolean)
                             .join(' · ')}
                         </p>
-                      </div>
 
-                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                        {puoModificareMio && giocatori.length > 0 && (
-                          <Button
-                            size="sm"
-                            variant={mioPronostico ? 'outline' : 'primary'}
-                            onClick={() =>
-                              setFormState({
-                                partita,
-                                pronostico: mioPronostico ?? null,
-                                adminMode: false,
-                              })
-                            }
-                          >
-                            {mioPronostico ? <Pencil size={14} /> : <Plus size={14} />}
-                            {mioPronostico ? 'Modifica mio pronostico' : 'Inserisci pronostico'}
-                          </Button>
-                        )}
-                        {isAdmin && (
-                          <>
-                            <Button
-                              size="sm"
-                              variant={jollyPending > 0 ? 'primary' : 'outline'}
-                              onClick={() => setJollyPartita(partita)}
-                            >
-                              <Sparkles size={14} />
-                              Convalida Jolly
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setEsitoModal({ partita, esito })}
-                            >
-                              <Shield size={14} />
-                              Esito
-                            </Button>
-                            <IconButton
-                              label="Aggiungi pronostico per un giocatore"
-                              onClick={() =>
-                                setFormState({ partita, pronostico: null, adminMode: true })
-                              }
-                            >
-                              <UserPlus size={15} />
-                            </IconButton>
-                          </>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => toggleAperta(partita.id)}
-                          aria-expanded={aperta}
-                        >
-                          {aperta ? 'Nascondi' : 'Dettagli'}
-                          {aperta ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                        </Button>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                          <Badge className="bg-panel-2 text-ink-soft ring-1 ring-line">
+                            {pronosticiPartita.length}{' '}
+                            {pronosticiPartita.length === 1 ? 'pronostico' : 'pronostici'}
+                          </Badge>
+                          {mioPronostico && (
+                            <Badge className="bg-accent/15 text-accent-text ring-1 ring-accent/25">
+                              {mioScore?.calcolabile ||
+                              mioScore?.jolly.punti > 0 ||
+                              mioScore?.haOverrideManuale
+                                ? `Tuo: ${mioScore.totaleFinale} pt`
+                                : 'Pronostico inviato'}
+                            </Badge>
+                          )}
+                          {isAdmin && jollyPending > 0 && (
+                            <Badge className="bg-warn/15 text-warn ring-1 ring-warn/30">
+                              {jollyPending} Jolly in attesa
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     {/* Riepilogo esito reale se calcolato */}
                     {esito?.disponibile && (
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line bg-panel-2/80 px-4 py-2.5 text-xs text-ink-soft sm:px-5">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-line bg-panel-2/75 px-4 py-2.5 text-xs text-ink-soft sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:px-5">
                         <span>
                           <strong className="text-ink">Risultato:</strong>{' '}
                           {labelRisultato(esito.risultato)}
@@ -378,12 +356,12 @@ export default function Fantavolley() {
                             : '—'}
                         </span>
                         <span>
-                          <strong className="text-ink">Pericolo pubblico:</strong>{' '}
+                          <strong className="text-ink">Pericolo:</strong>{' '}
                           {esito.pericoloPubblicoIds.length > 0
                             ? esito.pericoloPubblicoIds.map(nomeGiocatore).join(', ')
                             : '—'}
                         </span>
-                        <span>
+                        <span className="col-span-2 sm:col-span-1">
                           <strong className="text-ink">Titolari 1° set:</strong>{' '}
                           {esito.titolariSet1Ids.length > 0
                             ? esito.titolariSet1Ids.map(nomeGiocatore).join(', ')
@@ -391,6 +369,89 @@ export default function Fantavolley() {
                         </span>
                       </div>
                     )}
+
+                    {/* Barra azioni gerarchica e armoniosa */}
+                    <div className="space-y-2.5 border-t border-line/70 bg-panel-2/35 px-4 py-3 sm:px-5">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        {puoModificareMio && giocatori.length > 0 ? (
+                          <Button
+                            size="sm"
+                            variant={mioPronostico ? 'outline' : 'primary'}
+                            className="w-full sm:w-auto"
+                            onClick={() =>
+                              setFormState({
+                                partita,
+                                pronostico: mioPronostico ?? null,
+                                adminMode: false,
+                              })
+                            }
+                          >
+                            {mioPronostico ? <Pencil size={14} /> : <Plus size={14} />}
+                            {mioPronostico ? 'Modifica il mio pronostico' : 'Inserisci pronostico'}
+                          </Button>
+                        ) : (
+                          <span className="hidden sm:inline" />
+                        )}
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full justify-between sm:w-auto sm:justify-center"
+                          onClick={() => toggleAperta(partita.id)}
+                          aria-expanded={aperta}
+                        >
+                          <span>
+                            {aperta
+                              ? 'Nascondi pronostici'
+                              : `Mostra pronostici (${pronosticiPartita.length})`}
+                          </span>
+                          {aperta ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                        </Button>
+                      </div>
+
+                      {isAdmin && (
+                        <div className="flex flex-col gap-2 border-t border-line/60 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-mute">
+                            Strumenti admin
+                          </span>
+                          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                            <Button
+                              size="sm"
+                              variant={jollyPending > 0 ? 'primary' : 'outline'}
+                              className="w-full px-2 sm:w-auto sm:px-3"
+                              onClick={() => setJollyPartita(partita)}
+                            >
+                              <Sparkles size={14} className="shrink-0" />
+                              <span className="truncate">
+                                {jollyPending > 0 ? `Jolly (${jollyPending})` : 'Jolly'}
+                              </span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full px-2 sm:w-auto sm:px-3"
+                              onClick={() => setEsitoModal({ partita, esito })}
+                            >
+                              <Shield size={14} className="shrink-0" />
+                              <span className="truncate sm:hidden">Esito</span>
+                              <span className="hidden sm:inline">Esito gara</span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full px-2 sm:w-auto sm:px-3"
+                              onClick={() =>
+                                setFormState({ partita, pronostico: null, adminMode: true })
+                              }
+                            >
+                              <UserPlus size={14} className="shrink-0" />
+                              <span className="truncate sm:hidden">Per altri</span>
+                              <span className="hidden sm:inline">Per altro utente</span>
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     {/* Elenco pronostici espandibile */}
                     {aperta && (
@@ -573,104 +634,199 @@ export default function Fantavolley() {
             />
           ) : (
             <Card className="overflow-hidden p-0">
-              <div className="border-b border-line bg-panel-2 px-4 py-3">
+              <div className="border-b border-line bg-panel-2 px-4 py-3.5 sm:px-5">
                 <p className="text-sm font-semibold text-ink">Classifica generale Fantavolley</p>
-                <p className="text-xs text-ink-mute">
-                  Punti calcolati automaticamente dagli scout completati, Jolly convalidati ed
-                  eventuali rettifiche admin.
+                <p className="mt-0.5 text-xs text-ink-mute">
+                  Punti totali a colpo d&apos;occhio · tocca una riga per il dettaglio punti.
                 </p>
               </div>
-              <div className="overflow-x-auto">
-                <table
-                  aria-label="Classifica Fantavolley"
-                  className="w-full min-w-[700px] border-separate border-spacing-0 text-left"
-                >
-                  <thead>
-                    <tr className="bg-panel-2 text-[11px] font-semibold uppercase tracking-wider text-ink">
-                      <th className="border-b border-line-strong px-3 py-3 text-center">#</th>
-                      <th className="border-b border-line-strong px-3 py-3">Giocatore</th>
-                      <th className="border-b border-line-strong px-2 py-3 text-center">Form.</th>
-                      <th className="border-b border-line-strong px-2 py-3 text-center">Marc.</th>
-                      <th className="border-b border-line-strong px-2 py-3 text-center">Ris.</th>
-                      <th className="border-b border-line-strong px-2 py-3 text-center">Peric.</th>
-                      <th className="border-b border-line-strong px-2 py-3 text-center">Jolly</th>
-                      <th className="border-b border-line-strong px-2 py-3 text-center">Admin</th>
-                      <th className="border-b border-l-2 border-line-strong px-3 py-3 text-center">
-                        Totale
-                      </th>
-                      {isAdmin && (
-                        <th className="border-b border-line-strong px-3 py-3 text-right">Azioni</th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {classifica.map((riga, idx) => (
-                      <tr
-                        key={riga.utenteId}
-                        className={`transition-colors hover:bg-accent/5 ${
-                          idx % 2 === 1 ? 'bg-panel-2/65' : ''
-                        }`}
+
+              {/* Intestazione compatta senza scroll orizzontale */}
+              <div className="flex items-center gap-3 border-b border-line bg-panel-2/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-mute sm:px-5">
+                <span className="w-7 shrink-0 text-center">#</span>
+                <span className="min-w-0 flex-1">Giocatore</span>
+                <div className="hidden items-center gap-2 text-center md:flex">
+                  <span className="w-11">Form.</span>
+                  <span className="w-11">Marc.</span>
+                  <span className="w-11">Ris.</span>
+                  <span className="w-11">Peric.</span>
+                  <span className="w-11">Jolly</span>
+                  <span className="w-12">Admin</span>
+                </div>
+                <span className="w-16 shrink-0 text-right sm:w-20">Punti</span>
+                <span className="w-4 shrink-0" aria-hidden="true" />
+              </div>
+
+              <div className="divide-y divide-line" role="list" aria-label="Classifica Fantavolley">
+                {classifica.map((riga) => {
+                  const espansa = classificaAperte.has(riga.utenteId);
+                  const isMe = String(riga.utenteId) === String(utente?.id);
+                  const badgePosizioneClass =
+                    riga.posizione === 1
+                      ? 'bg-warn/20 text-warn ring-1 ring-warn/40'
+                      : riga.posizione === 2
+                        ? 'bg-ink-soft/15 text-ink ring-1 ring-line-strong'
+                        : riga.posizione === 3
+                          ? 'bg-accent/15 text-accent-text ring-1 ring-accent/30'
+                          : 'bg-panel-2 text-ink-soft';
+
+                  return (
+                    <div
+                      key={riga.utenteId}
+                      role="listitem"
+                      className={isMe ? 'bg-accent/[0.06]' : ''}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleClassificaRiga(riga.utenteId)}
+                        aria-expanded={espansa}
+                        className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-panel-2/60 sm:px-5"
                       >
-                        <td className="border-t border-line-strong/60 px-3 py-2.5 text-center font-bold tabular-nums text-ink">
-                          {riga.posizione === 1 ? (
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-warn/20 text-warn">
-                              1
+                        <span
+                          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${badgePosizioneClass}`}
+                        >
+                          {riga.posizione}
+                        </span>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-ink">
+                              {riga.nome}
                             </span>
-                          ) : (
-                            riga.posizione
-                          )}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-3 py-2.5">
-                          <p className="text-sm font-semibold text-ink">{riga.nome}</p>
-                          {riga.rettificaNota && (
-                            <p className="text-[11px] text-ink-mute">{riga.rettificaNota}</p>
-                          )}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-2 py-2.5 text-center text-sm tabular-nums text-ink-soft">
-                          {riga.puntiFormazione}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-2 py-2.5 text-center text-sm tabular-nums text-ink-soft">
-                          {riga.puntiMarcatore}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-2 py-2.5 text-center text-sm tabular-nums text-ink-soft">
-                          {riga.puntiRisultato}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-2 py-2.5 text-center text-sm tabular-nums text-ink-soft">
-                          {riga.puntiPericolo}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-2 py-2.5 text-center text-sm tabular-nums text-ink-soft">
-                          {riga.puntiJolly}
-                        </td>
-                        <td className="border-t border-line-strong/60 px-2 py-2.5 text-center text-sm tabular-nums">
-                          {riga.rettificaPunti !== 0 ? (
-                            <span className={riga.rettificaPunti > 0 ? 'text-ok' : 'text-ko'}>
-                              {riga.rettificaPunti > 0
-                                ? `+${riga.rettificaPunti}`
-                                : riga.rettificaPunti}
+                            {isMe && (
+                              <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent-text">
+                                Tu
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-mute">
+                            <span>
+                              {riga.partiteCalcolate > 0
+                                ? `${riga.partiteCalcolate} ${riga.partiteCalcolate === 1 ? 'gara' : 'gare'}`
+                                : `${riga.pronosticiInseriti} ${riga.pronosticiInseriti === 1 ? 'pronostico' : 'pronostici'}`}
                             </span>
-                          ) : (
-                            <span className="text-ink-faint">0</span>
+                            {riga.rettificaPunti !== 0 && (
+                              <span
+                                className={
+                                  riga.rettificaPunti > 0
+                                    ? 'font-medium text-ok'
+                                    : 'font-medium text-ko'
+                                }
+                              >
+                                {riga.rettificaPunti > 0
+                                  ? `+${riga.rettificaPunti}`
+                                  : riga.rettificaPunti}{' '}
+                                admin
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Parziali compatti solo su desktop/tablet largo */}
+                        <div className="hidden items-center gap-2 text-center text-xs tabular-nums text-ink-soft md:flex">
+                          <span className="w-11">{riga.puntiFormazione}</span>
+                          <span className="w-11">{riga.puntiMarcatore}</span>
+                          <span className="w-11">{riga.puntiRisultato}</span>
+                          <span className="w-11">{riga.puntiPericolo}</span>
+                          <span className="w-11">{riga.puntiJolly}</span>
+                          <span className="w-12">
+                            {riga.rettificaPunti !== 0 ? (
+                              <span
+                                className={riga.rettificaPunti > 0 ? 'text-ok' : 'text-ko'}
+                              >
+                                {riga.rettificaPunti > 0
+                                  ? `+${riga.rettificaPunti}`
+                                  : riga.rettificaPunti}
+                              </span>
+                            ) : (
+                              <span className="text-ink-faint">0</span>
+                            )}
+                          </span>
+                        </div>
+
+                        {/* Punti totali sempre in evidenza stile app fantacalcio */}
+                        <div className="flex w-16 shrink-0 items-baseline justify-end gap-1 sm:w-20">
+                          <span className="text-lg font-bold tabular-nums text-accent-text">
+                            {riga.totale}
+                          </span>
+                          <span className="text-[11px] font-medium text-ink-mute">pt</span>
+                        </div>
+
+                        <span className="shrink-0 text-ink-mute">
+                          {espansa ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                        </span>
+                      </button>
+
+                      {/* Dettaglio espandibile per categoria + modifica punti Admin */}
+                      {espansa && (
+                        <div className="space-y-3 border-t border-line/70 bg-panel-2/45 px-4 py-3 sm:px-5">
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                            {[
+                              { label: 'Formazione', value: riga.puntiFormazione },
+                              { label: 'Marcatore', value: riga.puntiMarcatore },
+                              { label: 'Risultato', value: riga.puntiRisultato },
+                              { label: 'Pericolo', value: riga.puntiPericolo },
+                              { label: 'Jolly', value: riga.puntiJolly },
+                              {
+                                label: 'Admin',
+                                value:
+                                  riga.rettificaPunti > 0
+                                    ? `+${riga.rettificaPunti}`
+                                    : riga.rettificaPunti,
+                                tone:
+                                  riga.rettificaPunti > 0
+                                    ? 'text-ok'
+                                    : riga.rettificaPunti < 0
+                                      ? 'text-ko'
+                                      : 'text-ink',
+                              },
+                            ].map((voce) => (
+                              <div
+                                key={voce.label}
+                                className="rounded-xl border border-line bg-panel px-2.5 py-2 text-center"
+                              >
+                                <p className="text-[10px] font-medium uppercase tracking-wider text-ink-mute">
+                                  {voce.label}
+                                </p>
+                                <p
+                                  className={`mt-0.5 text-sm font-bold tabular-nums ${
+                                    voce.tone || 'text-ink'
+                                  }`}
+                                >
+                                  {voce.value}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+
+                          {(riga.rettificaNota || isAdmin) && (
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                              {riga.rettificaNota ? (
+                                <p className="text-xs text-ink-mute">
+                                  <strong className="text-ink-soft">Nota admin:</strong>{' '}
+                                  {riga.rettificaNota}
+                                </p>
+                              ) : (
+                                <span />
+                              )}
+                              {isAdmin && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="w-full sm:w-auto"
+                                  onClick={() => setRettificaRiga(riga)}
+                                >
+                                  <Pencil size={13} />
+                                  Modifica punti classifica
+                                </Button>
+                              )}
+                            </div>
                           )}
-                        </td>
-                        <td className="border-t border-l-2 border-line-strong/60 px-3 py-2.5 text-center text-base font-bold tabular-nums text-accent-text">
-                          {riga.totale}
-                        </td>
-                        {isAdmin && (
-                          <td className="border-t border-line-strong/60 px-3 py-2.5 text-right">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setRettificaRiga(riga)}
-                            >
-                              <Pencil size={13} />
-                              Modifica punti
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </Card>
           )}
@@ -750,13 +906,23 @@ export default function Fantavolley() {
             title="Schema punteggi Fantavolley"
             subtitle="Valori simbolici di default (1 punto per voce): modifica i numeri quando avrai lo schema definitivo"
             actions={
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" onClick={handleResetRegole}>
-                  <RotateCcw size={14} />
+              <div className="flex w-full gap-2 sm:w-auto">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 sm:flex-none"
+                  onClick={handleResetRegole}
+                >
+                  <RotateCcw size={14} className="shrink-0" />
                   Ripristina default
                 </Button>
-                <Button size="sm" variant="primary" onClick={handleSaveRegole}>
-                  <Check size={14} />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="flex-1 sm:flex-none"
+                  onClick={handleSaveRegole}
+                >
+                  <Check size={14} className="shrink-0" />
                   Salva regole
                 </Button>
               </div>

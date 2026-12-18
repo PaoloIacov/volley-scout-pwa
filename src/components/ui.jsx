@@ -17,18 +17,22 @@ export function Card({ className = '', children, ...props }) {
 
 export function PageHeader({ icon: Icon, title, subtitle, actions }) {
   return (
-    <Card className="p-5 sm:p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent-text ring-1 ring-accent/25">
-            <Icon size={24} strokeWidth={2} />
+        <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent-text ring-1 ring-accent/25 sm:h-12 sm:w-12">
+            <Icon size={22} strokeWidth={2} />
           </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">{title}</h1>
-            <p className="mt-0.5 text-sm text-ink-soft">{subtitle}</p>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-semibold tracking-tight text-ink sm:text-2xl">{title}</h1>
+            <p className="mt-0.5 text-xs text-ink-soft sm:text-sm">{subtitle}</p>
           </div>
         </div>
-        {actions && <div className="flex flex-wrap gap-2 sm:justify-end">{actions}</div>}
+        {actions && (
+          <div className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto sm:justify-end">
+            {actions}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -51,20 +55,20 @@ export function EmptyState({ icon: Icon, title, description, action }) {
 
 export function Section({ icon: Icon, title, subtitle, actions, children }) {
   return (
-    <Card className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
           {Icon && (
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent-text ring-1 ring-accent/25">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent-text ring-1 ring-accent/25">
               <Icon size={19} />
             </div>
           )}
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-base font-semibold text-ink">{title}</h2>
             {subtitle && <p className="text-xs text-ink-mute">{subtitle}</p>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
       </div>
       <div className="mt-4">{children}</div>
     </Card>
@@ -171,7 +175,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel }) {
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="inline-flex w-full gap-1 rounded-xl border border-line bg-panel-2 p-1 sm:w-auto"
+      className="flex w-full max-w-full items-stretch gap-1 overflow-hidden rounded-xl border border-line bg-panel-2 p-1 sm:w-auto"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -181,15 +185,32 @@ export function SegmentedControl({ options, value, onChange, ariaLabel }) {
             type="button"
             role="radio"
             aria-checked={active}
+            aria-label={option.shortLabel ? option.label : undefined}
             onClick={() => onChange(option.value)}
-            className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-150 sm:flex-none ${
+            className={`flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition-colors duration-150 sm:flex-none sm:gap-2 sm:px-3.5 sm:text-sm ${
               active
                 ? 'bg-accent text-on-accent shadow-sm'
                 : 'text-ink-soft hover:bg-panel hover:text-ink'
             }`}
           >
-            {option.icon && <option.icon size={16} />}
-            {option.label}
+            {option.icon && <option.icon size={15} className="shrink-0 sm:h-4 sm:w-4" />}
+            {option.shortLabel ? (
+              <>
+                <span className="truncate sm:hidden">{option.shortLabel}</span>
+                <span className="hidden whitespace-nowrap sm:inline">{option.label}</span>
+              </>
+            ) : (
+              <span className="truncate">{option.label}</span>
+            )}
+            {option.badge > 0 && (
+              <span
+                className={`inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ${
+                  active ? 'bg-on-accent/20 text-on-accent' : 'bg-warn/20 text-warn'
+                }`}
+              >
+                {option.badge}
+              </span>
+            )}
           </button>
         );
       })}
@@ -235,13 +256,13 @@ export function Modal({ open, onClose, title, icon: Icon, children, footer }) {
         className="anim-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-panel shadow-2xl shadow-black/50 outline-none sm:max-h-[85vh] sm:max-w-lg sm:rounded-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line bg-panel px-5 py-4">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             {Icon && (
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent-text ring-1 ring-accent/25">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent-text ring-1 ring-accent/25">
                 <Icon size={18} />
               </div>
             )}
-            <h2 className="text-base font-semibold text-ink">{title}</h2>
+            <h2 className="truncate text-base font-semibold text-ink">{title}</h2>
           </div>
           <IconButton label="Chiudi" variant="ghost" onClick={onClose}>
             <X size={18} />
