@@ -97,7 +97,7 @@ export default function Calendario() {
   const todayTime = parseDate(today).getTime();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       <PageHeader
         icon={CalendarDays}
         title="Calendario partite"
@@ -106,16 +106,16 @@ export default function Calendario() {
         } in programma · ${squadra.nome}`}
         actions={
           isAdmin && (
-            <>
-              <Button onClick={openNew}>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              <Button className="w-full sm:w-auto" onClick={openNew}>
                 <Plus size={16} />
                 Nuova
               </Button>
-              <Button variant="outline" onClick={handleImportClick}>
+              <Button variant="outline" className="w-full sm:w-auto" onClick={handleImportClick}>
                 <Upload size={16} />
                 Importa calendario
               </Button>
-            </>
+            </div>
           )
         }
       />
@@ -146,60 +146,67 @@ export default function Calendario() {
             return (
               <Card
                 key={`${partita.dataISO}-${index}`}
-                className={`flex flex-col gap-4 p-4 sm:flex-row sm:items-center ${
-                  isPast ? 'opacity-70' : ''
-                }`}
+                className={`overflow-hidden p-0 ${isPast ? 'opacity-75' : ''}`}
               >
-                <div
-                  className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border ${
-                    isPast
-                      ? 'border-line-strong bg-panel-2 text-ink-soft'
-                      : 'border-accent/25 bg-accent/10 text-accent-text'
-                  }`}
-                >
-                  <span className="text-xl font-bold leading-none">{day}</span>
-                  <span className="mt-1 text-[10px] font-semibold tracking-widest">{month}</span>
-                </div>
+                <div className="flex items-start gap-3.5 p-4 sm:p-5">
+                  <div
+                    className={`flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-2xl border sm:h-14 sm:w-14 ${
+                      isPast
+                        ? 'border-line-strong bg-panel-2 text-ink-soft'
+                        : 'border-accent/25 bg-accent/10 text-accent-text'
+                    }`}
+                  >
+                    <span className="text-lg font-bold leading-none">{day}</span>
+                    <span className="mt-1 text-[10px] font-semibold uppercase tracking-widest">
+                      {month}
+                    </span>
+                  </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-base font-semibold text-ink">vs {partita.avversario}</p>
-                    {isPast && (
-                      <Badge className="bg-panel-2 text-ink-soft ring-1 ring-line-strong">
-                        Passata
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-base font-semibold leading-snug text-ink sm:text-lg">
+                        vs {partita.avversario}
+                      </p>
+                      {isPast && (
+                        <Badge className="bg-panel-2 text-ink-soft ring-1 ring-line-strong">
+                          Passata
+                        </Badge>
+                      )}
+                      <Badge
+                        className={
+                          partita.tipo === 'amichevole'
+                            ? 'bg-info/10 text-info ring-1 ring-info/30'
+                            : 'bg-panel-2 text-ink-soft ring-1 ring-line'
+                        }
+                      >
+                        {partita.tipo === 'amichevole' ? 'Amichevole' : 'Campionato'}
                       </Badge>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-ink-mute">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar size={12} />
+                        {shortDate(partita.dataISO)}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={12} />
+                        {partita.orarioInizio}
+                      </span>
+                    </div>
+                    {partita.luogo && (
+                      <p className="mt-0.5 flex items-start gap-1 text-xs leading-snug text-ink-mute">
+                        <MapPin size={12} className="mt-0.5 shrink-0" />
+                        <span className="min-w-0">{partita.luogo}</span>
+                      </p>
                     )}
-                    <Badge
-                      className={
-                        partita.tipo === 'amichevole'
-                          ? 'bg-info/10 text-info ring-1 ring-info/30'
-                          : 'bg-panel-2 text-ink-soft ring-1 ring-line-strong'
-                      }
-                    >
-                      {partita.tipo === 'amichevole' ? 'Amichevole' : 'Campionato'}
-                    </Badge>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calendar size={13} className="text-ink-mute" />
-                      {shortDate(partita.dataISO)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock size={13} className="text-ink-mute" />
-                      {partita.orarioInizio}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin size={13} className="text-ink-mute" />
-                      {partita.luogo}
-                    </span>
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:ml-auto">
+                <div className="flex items-center gap-2 border-t border-line/70 bg-panel-2/35 px-4 py-2.5 sm:justify-end sm:px-5">
                   <ButtonLink
                     to="/fanta"
                     size="sm"
                     variant="outline"
+                    className="flex-1 sm:flex-none"
                     aria-label={`Fantavolley contro ${partita.avversario}`}
                   >
                     <Sparkles size={14} />
@@ -211,6 +218,7 @@ export default function Calendario() {
                         to={`/scout/nuovo/${index}`}
                         size="sm"
                         variant="outline"
+                        className="flex-1 sm:flex-none"
                         aria-label={`Scout contro ${partita.avversario}`}
                       >
                         <ClipboardList size={14} />

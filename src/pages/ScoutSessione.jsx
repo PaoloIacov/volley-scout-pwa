@@ -461,50 +461,65 @@ export default function ScoutSessione() {
 
   return (
     <div className="space-y-3">
-      {/* Intestazione */}
-      <div className="flex items-center gap-3">
-        <IconButton label="Torna all'elenco scout" onClick={() => navigate('/scout')}>
-          <ArrowLeft size={18} />
-        </IconButton>
-        <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-2 truncate text-xl font-semibold tracking-tight text-ink">
-            <ClipboardList size={20} className="shrink-0 text-accent-text" />
-            vs {scout.avversario}
-          </h1>
-          <p className="mt-0.5 truncate text-xs text-ink-mute">
-            {[shortDate(scout.data), scout.luogo, `Scout: ${osservata}`]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+      {/* Intestazione responsive */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconButton label="Torna all'elenco scout" onClick={() => navigate('/scout')}>
+            <ArrowLeft size={18} />
+          </IconButton>
+          <div className="min-w-0 flex-1">
+            <h1 className="flex items-center gap-2 truncate text-lg font-semibold tracking-tight text-ink sm:text-xl">
+              <ClipboardList size={19} className="shrink-0 text-accent-text" />
+              <span className="truncate">vs {scout.avversario}</span>
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-ink-mute">
+              {[shortDate(scout.data), scout.luogo, `Scout: ${osservata}`]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
         </div>
-        <Badge
-          className={
-            scout.tipo === 'amichevole'
-              ? 'shrink-0 bg-info/10 text-info ring-1 ring-info/30'
-              : 'shrink-0 bg-panel-2 text-ink-soft ring-1 ring-line-strong'
-          }
-        >
-          {scout.tipo === 'amichevole' ? 'Amichevole' : 'Campionato'}
-        </Badge>
-        <Badge className="shrink-0 bg-accent/15 text-accent-text ring-1 ring-accent/25">
-          {scout.azioni.length} {scout.azioni.length === 1 ? 'azione' : 'azioni'}
-        </Badge>
-        {isAdmin && scout.squadraOsservata === 'propria' && (
-          <Button size="sm" variant="outline" onClick={() => setModificaConvocati(true)}>
-            <UsersRound size={15} />
-            Convocati
-          </Button>
-        )}
-        {isAdmin && scout.squadraOsservata === 'propria' && (
-          <Button
-            size="sm"
-            variant={scout.completato ? 'outline' : 'primary'}
-            onClick={toggleCompletato}
+
+        <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0 sm:justify-end">
+          <Badge
+            className={
+              scout.tipo === 'amichevole'
+                ? 'shrink-0 bg-info/10 text-info ring-1 ring-info/30'
+                : 'shrink-0 bg-panel-2 text-ink-soft ring-1 ring-line-strong'
+            }
           >
-            {scout.completato ? <RotateCcw size={15} /> : <CheckCircle2 size={15} />}
-            {scout.completato ? 'Riapri scout' : 'Completa scout'}
-          </Button>
-        )}
+            {scout.tipo === 'amichevole' ? 'Amichevole' : 'Campionato'}
+          </Badge>
+          <Badge className="shrink-0 bg-accent/15 text-accent-text ring-1 ring-accent/25">
+            {scout.azioni.length} {scout.azioni.length === 1 ? 'azione' : 'azioni'}
+          </Badge>
+          {isAdmin && scout.squadraOsservata === 'propria' && (
+            <div className="grid w-full grid-cols-2 gap-2 pt-1 sm:flex sm:w-auto sm:pt-0">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={() => setModificaConvocati(true)}
+              >
+                <UsersRound size={15} className="shrink-0" />
+                Convocati
+              </Button>
+              <Button
+                size="sm"
+                variant={scout.completato ? 'outline' : 'primary'}
+                className="w-full sm:w-auto"
+                onClick={toggleCompletato}
+              >
+                {scout.completato ? (
+                  <RotateCcw size={15} className="shrink-0" />
+                ) : (
+                  <CheckCircle2 size={15} className="shrink-0" />
+                )}
+                {scout.completato ? 'Riapri scout' : 'Completa scout'}
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Punteggio e azioni: restano fissi sotto l'header mentre si scorre */}
