@@ -72,7 +72,7 @@ export function googleDriveConfigurato() {
   return Boolean(clientId());
 }
 
-export function nomeFileJSON(prefix = 'backup_volley_scout') {
+export function nomeFileJSON(prefix = 'backup_hitora_banzai') {
   const now = new Date();
   const timestamp = now.toISOString().replace('T', '_').replace(/:/g, '-').replace(/\.\d{3}Z$/, '');
   return `${prefix}_${timestamp}.json`;
@@ -84,7 +84,7 @@ export async function uploadJSONToDrive(data, filename = nomeFileJSON()) {
     parents: [DRIVE_FOLDER_ID],
     mimeType: 'application/json',
   };
-  const boundary = `-------volley-scout-${Date.now()}`;
+  const boundary = `-------hitora-banzai-${Date.now()}`;
   const body = [
     `--${boundary}`,
     'Content-Type: application/json; charset=UTF-8',

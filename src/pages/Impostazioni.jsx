@@ -1,40 +1,52 @@
 import { useState } from 'react';
 import {
+  Cloud,
   Database,
   Download,
-  Cloud,
-  RefreshCw,
+  LogOut,
   Monitor,
   Moon,
   Palette,
+  Pencil,
+  RefreshCw,
   RotateCcw,
   Settings,
+  Shield,
+  Shirt,
   Sun,
+  Trash,
   Upload,
+  User,
+  Users,
 } from 'lucide-react';
 import { useSettings } from '../components/SettingsContext.jsx';
+import { useAuth } from '../components/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { useSquadraAttiva } from '../hooks/useSquadre.js';
 import {
   Badge,
   Button,
   ConfirmDialog,
+  IconButton,
   PageHeader,
   Section,
   SegmentedControl,
 } from '../components/ui.jsx';
-import { getGiocatori, getTuttiGiocatori, setTuttiGiocatori } from '../services/giocatori.js';
-import { getTuttePartite, setTuttePartite } from '../services/calendario.js';
-import { collegaGiocatoriAgliScout, getTuttiScout, setTuttiScout } from '../services/scout.js';
+import SquadraForm from '../forms/SquadraForm.jsx';
+import { salvaSquadra } from '../services/squadre.js';
 import {
-  getSquadra,
-  getSquadraAttiva,
-  getSquadre,
-  salvaSquadra,
-  setSquadraAttiva,
-  setSquadre,
-} from '../services/squadre.js';
+  aggiornaRuoloUtente,
+  eliminaUtente,
+  getUtenti,
+} from '../services/auth.js';
 import { TEMA_LABELS } from '../services/impostazioni.js';
 import { downloadJSON, openJSONFile, timestampJSON } from '../lib/json-io.js';
+import {
+  applicaBackup,
+  buildBackup,
+  descriviBackup,
+  parseBackupData,
+} from '../lib/backup.js';
 import {
   downloadLatestJSONFromDrive,
   googleDriveConfigurato,
@@ -49,32 +61,28 @@ const TEMA_OPTIONS = [
 
 export default function Impostazioni() {
   const { settings, dark, update, replace, reset } = useSettings();
+  const { utente, isAdmin, logout } = useAuth();
+  const squadra = useSquadraAttiva();
   const toast = useToast();
 
   const [pendingBackup, setPendingBackup] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [driveBusy, setDriveBusy] = useState('');
+  const [squadraFormOpen, setSquadraFormOpen] = useState(false);
+  const [utenti, setUtentiState] = useState(() => getUtenti());
+  const [utenteDaEliminare, setUtenteDaEliminare] = useState(null);
 
-  const buildBackup = () => ({
-    version: 3,
-    esportatoIl: new Date().toISOString(),
-    squadre: getSquadre(),
-    squadraAttiva: getSquadraAttiva()?.id ?? null,
-    giocatori: getTuttiGiocatori(),
-    partite: getTuttePartite(),
-    scout: getTuttiScout(),
-    impostazioni: settings,
-  });
+  const refreshUtenti = () => setUtentiState(getUtenti());
 
   const handleExport = () => {
-    downloadJSON(buildBackup(), timestampJSON('backup_volley_scout'));
-    toast.show('Backup completo esportato in JSON.');
+    downloadJSON(buildBackup(settings), timestampJSON('backup_hitora_banzai'));
+    toast.show('Backup completo esportato in JSON (inclusi utenti e Fantavolley).');
   };
 
   const handleDriveExport = async () => {
     setDriveBusy('export');
     try {
-      await uploadJSONToDrive(buildBackup(), timestampJSON('backup_volley_scout'));
+      await uploadJSONToDrive(buildBackup(settings), timestampJSON('backup_hitora_banzai'));
       toast.show('Backup esportato su Google Drive.');
     } catch (error) {
       console.error('Esportazione Google Drive fallita', error);
@@ -88,15 +96,11 @@ export default function Impostazioni() {
     setDriveBusy('refresh');
     try {
       const { data, filename } = await downloadLatestJSONFromDrive();
-      if (
-        !data ||
-        typeof data !== 'object' ||
-        Array.isArray(data) ||
-        !['squadre', 'giocatori', 'partite', 'scout', 'impostazioni'].some((key) => key in data)
-      ) {
+      const payload = parseBackupData(data);
+      if (!payload) {
         throw new Error('Il backup più recente non è riconoscibile.');
       }
-      setPendingBackup(data);
+      setPendingBackup(payload);
       toast.show(`Trovato il backup più recente: ${filename}.`);
     } catch (error) {
       console.error('Aggiornamento Google Drive fallito', error);
@@ -115,76 +119,18 @@ export default function Impostazioni() {
       return;
     }
 
-    if (Array.isArray(data)) {
-      // Esportazione singola "giocatori" delle vecchie pagine.
-      setPendingBackup({ giocatori: data });
+    const payload = parseBackupData(data);
+    if (payload) {
+      setPendingBackup(payload);
       return;
-    }
-
-    if (data && typeof data === 'object') {
-      const payload = {};
-      if (Array.isArray(data.squadre)) {
-        payload.squadre = data.squadre;
-        if (data.squadraAttiva) payload.squadraAttiva = data.squadraAttiva;
-      }
-      if (Array.isArray(data.giocatori)) payload.giocatori = data.giocatori;
-      if (Array.isArray(data.partite)) payload.partite = data.partite;
-      if (Array.isArray(data.scout)) payload.scout = data.scout;
-      if (data.impostazioni && typeof data.impostazioni === 'object') {
-        payload.impostazioni = data.impostazioni;
-      }
-      if (Object.keys(payload).length > 0) {
-        setPendingBackup(payload);
-        return;
-      }
     }
 
     toast.show('Il file non contiene un backup riconoscibile.', 'error');
   };
 
   const confirmImport = () => {
-    const payload = pendingBackup ?? {};
-    const identita = payload.impostazioni;
-
-    if (payload.squadre) setSquadre(payload.squadre);
-
-    // Backup preesistente: identità salvata nelle impostazioni, nessuna squadra.
-    if (
-      !payload.squadre &&
-      !getSquadre().length &&
-      identita &&
-      (identita.squadra || identita.club)
-    ) {
-      salvaSquadra({
-        nome: identita.squadra ?? '',
-        club: identita.club ?? '',
-        stagione: identita.stagione ?? '',
-        foto: identita.foto ?? '',
-        fotoUrl: identita.fotoUrl ?? '',
-      });
-    }
-
-    if (payload.squadraAttiva && getSquadra(payload.squadraAttiva)) {
-      setSquadraAttiva(payload.squadraAttiva);
-    }
-
-    // I dati senza squadra finiscono sulla squadra attiva.
-    const attivaId = getSquadraAttiva()?.id ?? null;
-    const collega = (lista) =>
-      lista.map((voce) =>
-        voce && (voce.squadraId || !attivaId) ? voce : { ...voce, squadraId: attivaId },
-      );
-
-    if (payload.giocatori) setTuttiGiocatori(collega(payload.giocatori));
-    if (payload.partite) setTuttePartite(collega(payload.partite));
-    if (payload.scout) setTuttiScout(collega(payload.scout));
-    if (payload.giocatori || payload.scout) {
-      getSquadre().forEach((squadra) => {
-        collegaGiocatoriAgliScout(squadra.id, getGiocatori(squadra.id));
-      });
-    }
-    if (identita) replace(identita); // nelle impostazioni resta il tema
-
+    applicaBackup(pendingBackup, replace);
+    refreshUtenti();
     setPendingBackup(null);
     toast.show('Backup importato con successo!');
   };
@@ -195,14 +141,25 @@ export default function Impostazioni() {
     toast.show('Impostazioni predefinite ripristinate.', 'info');
   };
 
-  const backupMessage = () => {
-    const parts = [];
-    if (pendingBackup?.squadre) parts.push(`${pendingBackup.squadre.length} squadre`);
-    if (pendingBackup?.giocatori) parts.push(`${pendingBackup.giocatori.length} giocatori`);
-    if (pendingBackup?.partite) parts.push(`${pendingBackup.partite.length} partite`);
-    if (pendingBackup?.scout) parts.push(`${pendingBackup.scout.length} scout`);
-    if (pendingBackup?.impostazioni) parts.push('il tema');
-    return `Vuoi sovrascrivere i dati attuali con il contenuto del file (${parts.join(', ')})? L'operazione non può essere annullata.`;
+  const handleSaveSquadra = (dati) => {
+    salvaSquadra(dati);
+    setSquadraFormOpen(false);
+    toast.show('Dati della squadra aggiornati.');
+  };
+
+  const toggleRuolo = (target) => {
+    const prossimo = target.ruolo === 'admin' ? 'giocatore' : 'admin';
+    aggiornaRuoloUtente(target.id, prossimo);
+    refreshUtenti();
+    toast.show(`Ruolo di ${target.nome} ${target.cognome} impostato su ${prossimo}.`);
+  };
+
+  const confirmDeleteUtente = () => {
+    if (!utenteDaEliminare) return;
+    eliminaUtente(utenteDaEliminare.id);
+    refreshUtenti();
+    setUtenteDaEliminare(null);
+    toast.show('Utente eliminato.', 'info');
   };
 
   return (
@@ -210,8 +167,137 @@ export default function Impostazioni() {
       <PageHeader
         icon={Settings}
         title="Impostazioni"
-        subtitle="Aspetto dell'app, backup e ripristino dati"
+        subtitle="Account, dati squadra, aspetto e backup JSON completo"
       />
+
+      {/* Account corrente */}
+      {utente && (
+        <Section
+          icon={User}
+          title="Il tuo account"
+          subtitle={`Connesso come @${utente.username}`}
+          actions={
+            <Button variant="outline" size="sm" onClick={logout}>
+              <LogOut size={15} />
+              Esci
+            </Button>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-semibold text-ink">
+              {utente.nome} {utente.cognome}
+            </span>
+            <Badge
+              className={
+                isAdmin
+                  ? 'bg-accent/15 text-accent-text ring-1 ring-accent/25'
+                  : 'bg-panel-2 text-ink-soft ring-1 ring-line-strong'
+              }
+            >
+              {isAdmin ? (
+                <>
+                  <Shield size={12} />
+                  Admin
+                </>
+              ) : (
+                'Giocatore'
+              )}
+            </Badge>
+          </div>
+          {!isAdmin && (
+            <p className="mt-2 text-xs text-ink-mute">
+              Per abilitare i privilegi di amministratore, un admin può promuoverti qui oppure
+              impostare <code>&quot;ruolo&quot;: &quot;admin&quot;</code> nel file JSON di backup e
+              reimportarlo.
+            </p>
+          )}
+        </Section>
+      )}
+
+      {/* Dati squadra (solo Admin) */}
+      {isAdmin && (
+        <Section
+          icon={Shirt}
+          title="Dati squadra"
+          subtitle="Nome, club, stagione e foto di copertina di Hitora Banzai"
+          actions={
+            <Button variant="outline" size="sm" onClick={() => setSquadraFormOpen(true)}>
+              <Pencil size={14} />
+              Modifica squadra
+            </Button>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-soft">
+            <span>
+              <strong className="text-ink">Nome:</strong> {squadra.nome}
+            </span>
+            {squadra.club && (
+              <span>
+                <strong className="text-ink">Club:</strong> {squadra.club}
+              </span>
+            )}
+            {squadra.stagione && (
+              <span>
+                <strong className="text-ink">Stagione:</strong> {squadra.stagione}
+              </span>
+            )}
+          </div>
+        </Section>
+      )}
+
+      {/* Gestione utenti e ruoli (solo Admin) */}
+      {isAdmin && (
+        <Section
+          icon={Users}
+          title="Utenti registrati e ruoli"
+          subtitle={`${utenti.length} ${utenti.length === 1 ? 'account' : 'account'} salvati nel JSON dell'app`}
+        >
+          {utenti.length === 0 ? (
+            <p className="text-sm text-ink-mute">Nessun utente registrato.</p>
+          ) : (
+            <div className="space-y-2">
+              {utenti.map((u) => (
+                <div
+                  key={u.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel-2 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">
+                      {u.nome} {u.cognome}{' '}
+                      <span className="font-normal text-ink-mute">(@{u.username})</span>
+                    </p>
+                    <div className="mt-1">
+                      <Badge
+                        className={
+                          u.ruolo === 'admin'
+                            ? 'bg-accent/15 text-accent-text ring-1 ring-accent/25'
+                            : 'bg-panel text-ink-soft ring-1 ring-line-strong'
+                        }
+                      >
+                        {u.ruolo === 'admin' ? 'Admin' : 'Giocatore'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button size="sm" variant="outline" onClick={() => toggleRuolo(u)}>
+                      {u.ruolo === 'admin' ? 'Imposta Giocatore' : 'Rendi Admin'}
+                    </Button>
+                    {String(u.id) !== String(utente?.id) && (
+                      <IconButton
+                        label={`Elimina ${u.nome} ${u.cognome}`}
+                        variant="danger"
+                        onClick={() => setUtenteDaEliminare(u)}
+                      >
+                        <Trash size={14} />
+                      </IconButton>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
 
       {/* Aspetto */}
       <Section icon={Palette} title="Aspetto" subtitle="Tema scuro, chiaro o dal sistema">
@@ -240,7 +326,7 @@ export default function Impostazioni() {
       <Section
         icon={Database}
         title="Dati e backup"
-        subtitle="Squadre, rosa, calendario, scout e tema in un unico file"
+        subtitle="Squadra, rosa, calendario, scout, utenti di login, Fantavolley e tema in un unico JSON"
       >
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={handleExport}>
@@ -275,20 +361,28 @@ export default function Impostazioni() {
           </Button>
         </div>
         <p className="mt-3 text-xs text-ink-mute">
-          L'export include le squadre, la rosa, il calendario, gli scout e il tema: conservalo per
-          spostare i dati su un altro dispositivo. Nome, foto e stagione delle squadre si modificano
-          dalla pagina Squadre.
-        </p>
-        <p className="mt-2 text-xs text-ink-mute">
-          I dati mostrati all’apertura restano quelli salvati sul dispositivo. I pulsanti Drive
-          richiedono l’autenticazione Google e sincronizzano la cartella condivisa configurata.
+          L&apos;export include tutti i dati dell&apos;app: squadra, rosa, calendario, scout,
+          credenziali e ruoli utenti, pronostici e classifica Fantavolley. Puoi anche modificare
+          manualmente il campo <code>&quot;ruolo&quot;: &quot;admin&quot;</code> nel JSON e
+          reimportarlo.
         </p>
       </Section>
+
+      {squadraFormOpen && (
+        <SquadraForm
+          open
+          squadra={squadra}
+          onCancel={() => setSquadraFormOpen(false)}
+          onSave={handleSaveSquadra}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(pendingBackup)}
         title="Importa backup"
-        message={backupMessage()}
+        message={`Vuoi sovrascrivere i dati attuali con il contenuto del file (${descriviBackup(
+          pendingBackup,
+        )})? L'operazione non può essere annullata.`}
         confirmLabel="Importa"
         onConfirm={confirmImport}
         onCancel={() => setPendingBackup(null)}
@@ -297,10 +391,22 @@ export default function Impostazioni() {
       <ConfirmDialog
         open={confirmReset}
         title="Ripristina impostazioni"
-        message="Tornare al tema predefinito? Squadre, giocatori e partite non vengono toccati."
+        message="Tornare al tema predefinito? Rosa, calendario, scout, utenti e Fantavolley non vengono toccati."
         confirmLabel="Ripristina"
         onConfirm={handleReset}
         onCancel={() => setConfirmReset(false)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(utenteDaEliminare)}
+        title="Elimina utente"
+        message={
+          utenteDaEliminare &&
+          `Vuoi eliminare l'account di ${utenteDaEliminare.nome} ${utenteDaEliminare.cognome} (@${utenteDaEliminare.username})?`
+        }
+        confirmLabel="Elimina"
+        onConfirm={confirmDeleteUtente}
+        onCancel={() => setUtenteDaEliminare(null)}
       />
     </div>
   );

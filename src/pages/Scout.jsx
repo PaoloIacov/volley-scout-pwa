@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Calendar, ClipboardList, Clock, MapPin, Plus, Trash } from 'lucide-react';
+import { Calendar, CheckCircle2, ClipboardList, Clock, MapPin, Plus, Trash } from 'lucide-react';
 import { creaScout, eliminaScout, getScoutList } from '../services/scout.js';
 import { getPartite } from '../services/calendario.js';
 import { getGiocatori } from '../services/giocatori.js';
 import { useSquadraAttiva } from '../hooks/useSquadre.js';
 import { dayMonth, shortDate } from '../lib/dates.js';
+import { useAuth } from '../components/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import ScoutForm from '../forms/ScoutForm.jsx';
 import {
@@ -21,22 +22,24 @@ import {
 
 export default function Scout() {
   const toast = useToast();
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { partitaIndex } = useParams();
   const squadra = useSquadraAttiva();
-  const [scoutList, setScoutList] = useState(() => (squadra ? getScoutList(squadra.id) : []));
+  const [scoutList, setScoutList] = useState(() => getScoutList(squadra.id));
   const [toDelete, setToDelete] = useState(null); // scout da eliminare
 
   // Arrivo da "/scout/nuovo" (Home) o da "/scout/nuovo/:partitaIndex" (Calendario).
   const formAperto =
-    Boolean(squadra) && (pathname === '/scout/nuovo' || partitaIndex !== undefined);
+    isAdmin && (pathname === '/scout/nuovo' || partitaIndex !== undefined);
 
   const prefill = (() => {
-    if (partitaIndex === undefined || !squadra) return null;
+    if (partitaIndex === undefined) return null;
     const partita = getPartite(squadra.id)[Number(partitaIndex)];
     if (!partita) return null;
     return {
+      partitaId: partita.id,
       data: partita.dataISO,
       orarioInizio: partita.orarioInizio,
       avversario: partita.avversario,
@@ -60,21 +63,6 @@ export default function Scout() {
     toast.show(`Scout contro ${toDelete.avversario} eliminato.`, 'info');
   };
 
-  if (!squadra) {
-    return (
-      <EmptyState
-        icon={ClipboardList}
-        title="Nessuna squadra attiva"
-        description="Aggiungi una squadra per poter creare gli scout delle partite."
-        action={
-          <ButtonLink to="/squadre" variant="primary">
-            Gestisci le squadre
-          </ButtonLink>
-        }
-      />
-    );
-  }
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -82,10 +70,12 @@ export default function Scout() {
         title="Scout"
         subtitle={`${scoutList.length} ${scoutList.length === 1 ? 'rilevamento' : 'rilevamenti'} · ${squadra.nome}`}
         actions={
-          <ButtonLink to="/scout/nuovo">
-            <Plus size={16} />
-            Nuovo scout
-          </ButtonLink>
+          isAdmin && (
+            <ButtonLink to="/scout/nuovo">
+              <Plus size={16} />
+              Nuovo scout
+            </ButtonLink>
+          )
         }
       />
 
@@ -93,12 +83,18 @@ export default function Scout() {
         <EmptyState
           icon={ClipboardList}
           title="Nessuno scout ancora"
-          description="Crea il primo rilevamento statistico: puoi farlo anche da una partita del calendario."
+          description={
+            isAdmin
+              ? 'Crea il primo rilevamento statistico: puoi farlo anche da una partita del calendario.'
+              : 'Non ci sono ancora scout registrati.'
+          }
           action={
-            <ButtonLink to="/scout/nuovo" variant="primary">
-              <Plus size={16} />
-              Nuovo scout
-            </ButtonLink>
+            isAdmin && (
+              <ButtonLink to="/scout/nuovo" variant="primary">
+                <Plus size={16} />
+                Nuovo scout
+              </ButtonLink>
+            )
           }
         />
       ) : (
@@ -139,6 +135,12 @@ export default function Scout() {
                     <Badge className="bg-panel-2 text-ink-soft ring-1 ring-line-strong">
                       Set {scout.setCorrente}
                     </Badge>
+                    {scout.completato && (
+                      <Badge className="bg-ok/15 text-ok ring-1 ring-ok/30">
+                        <CheckCircle2 size={12} />
+                        Completato
+                      </Badge>
+                    )}
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
                     <span className="inline-flex items-center gap-1.5">
@@ -167,9 +169,11 @@ export default function Scout() {
                   <ButtonLink to={`/scout/${scout.id}`} size="sm" variant="outline">
                     Apri
                   </ButtonLink>
-                  <IconButton label="Elimina" variant="danger" onClick={() => setToDelete(scout)}>
-                    <Trash size={15} />
-                  </IconButton>
+                  {isAdmin && (
+                    <IconButton label="Elimina" variant="danger" onClick={() => setToDelete(scout)}>
+                      <Trash size={15} />
+                    </IconButton>
+                  )}
                 </div>
               </Card>
             );

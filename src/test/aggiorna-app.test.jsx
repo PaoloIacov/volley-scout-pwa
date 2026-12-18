@@ -72,7 +72,7 @@ describe('aggiornamento app', () => {
     renderBanner();
 
     expect(
-      await screen.findByText("Volley Scout è pronto per l'uso offline."),
+      await screen.findByText("Hitora Banzai è pronto per l'uso offline."),
     ).toBeInTheDocument();
   });
 });

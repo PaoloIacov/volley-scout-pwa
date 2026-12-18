@@ -98,6 +98,7 @@ export default function ScoutForm({ open, prefill, squadra, giocatori = [], onCa
       .filter((giocatore) => convocatiOrdinati.includes(giocatore.numeroMaglia) && giocatore.id)
       .map((giocatore) => String(giocatore.id));
     onSave({
+      ...(prefill?.partitaId ? { partitaId: prefill.partitaId } : {}),
       data: values.data,
       orarioInizio: values.orarioInizio.trim(),
       avversario: values.avversario.trim(),

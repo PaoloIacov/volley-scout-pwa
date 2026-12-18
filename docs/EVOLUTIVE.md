@@ -168,3 +168,46 @@ implementate.**
 - [x] **Top 3 panchinaro** — nelle statistiche cumulative il "Miglior
   panchinaro" diventa "Top 3 panchinaro" e mostra i primi tre giocatori, con
   gli eventuali pari merito al terzo posto, sia nell'app sia negli export.
+  
+  
+  
+  
+  
+## Hitora Banzai, login e Fantavolley (18/12/2026)
+
+- [x] **Rebranding Hitora Banzai e logo HB** — titolo dell'app aggiornato a
+  **Hitora Banzai** (HTML, manifest PWA, header, footer, toast offline, export
+  backup) e nuovo logo **HB grande stilizzata** (`LogoHB.jsx`, `favicon.ico` e
+  tutte le icone PWA rigenerate).
+- [x] **Squadra unica** — rimossa la gestione multipla delle squadre e la
+  pagina `/squadre`; l'app gestisce esclusivamente la nostra squadra e la sua
+  rosa (dati modificabili da Impostazioni per gli admin, con migrazione
+  automatica dei dati preesistenti).
+- [x] **Login, registrazione e controllo rosa** — schermata di accesso con
+  username, password, nome e cognome in registrazione. Al login/registrazione
+  viene verificata la presenza di nome e cognome nella rosa della squadra
+  (altrimenti accesso negato con messaggio esplicito). Credenziali e utenti sono
+  salvati nel JSON complessivo dell'app (anche importabile dalla schermata di
+  login su un nuovo dispositivo).
+- [x] **Profilazione Giocatore / Admin** — ogni account nasce di default come
+  `giocatore`; il ruolo `admin` è impostabile modificando `"ruolo": "admin"`
+  nel backup JSON o direttamente dalla sezione Utenti di Impostazioni.
+- [x] **Fantavolley (pronostici pre-partita)** — pagina dedicata `/fanta` dove
+  ogni giocatore loggato inserisce prima della partita: Formazione fantatitolari
+  (2 Centrali, 2 Bande, Opposto, Palleggio, Libero tramite select dalla rosa),
+  Marcatore, Top Pericolo Pubblico, Risultato gara (es. `3-2 SCONFITTA`) e Jolly
+  a testo libero, con pulsante rapido di copia in formato WhatsApp.
+- [x] **Calcolo automatico punti a scout completato** — al completamento dello
+  scout (`Completa scout` in sessione), il sistema assegna automaticamente i
+  punti confrontando la formazione con i titolari del 1° set, il miglior
+  marcatore (attacco + muro + battuta), il risultato e il top pericolo pubblico.
+  Schema punteggi centralizzato in `REGOLE_PUNTI_FANTA_DEFAULT` (1 punto
+  simbolico per voce) e personalizzabile dagli admin.
+- [x] **Convalida manuale Jolly (Admin)** — modale dedicata e coda admin per
+  convalidare manualmente per ogni giocatore se il Jolly si è verificato o meno.
+- [x] **Controllo completo a posteriori (Admin)** — gli admin possono
+  modificare qualsiasi pronostico anche a partita conclusa, sovrascrivere
+  l'esito reale della partita, forzare i punti del singolo pronostico e
+  modificare manualmente i punti in classifica di qualsiasi giocatore.
+
+

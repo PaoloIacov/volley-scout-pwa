@@ -16,9 +16,9 @@ export default defineConfig(({ mode }) => ({
       registerType: 'prompt',
       includeAssets: ['favicon.ico'],
       manifest: {
-        name: 'Volley Scout',
-        short_name: 'Volley Scout',
-        description: 'Gestione squadre, rosa dei giocatori e calendario partite.',
+        name: 'Hitora Banzai',
+        short_name: 'Hitora Banzai',
+        description: 'Hitora Banzai — rosa, calendario, scout partite e Fantavolley.',
         lang: 'it',
         display: 'standalone',
         theme_color: '#09090b',

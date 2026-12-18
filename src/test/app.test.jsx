@@ -15,25 +15,36 @@ import {
 } from '../lib/scout-stats.js';
 import { SettingsProvider } from '../components/SettingsContext.jsx';
 import { ToastProvider } from '../components/Toast.jsx';
+import { AuthProvider } from '../components/AuthContext.jsx';
 import { migraDati } from '../services/squadre.js';
+import { notificaAuth } from '../services/auth.js';
 
 const SQUADRA = {
   id: 's1',
-  nome: 'Prima Divisione Maschile Blu',
-  club: '1DM Albano Circo',
+  nome: 'Hitora Banzai',
+  club: 'Hitora Banzai',
   stagione: '2025/2026',
   foto: '',
   fotoUrl: '',
 };
 
-const SQUADRA_2 = { id: 's2', nome: 'Under 20', club: '', stagione: '', foto: '', fotoUrl: '' };
+const ADMIN_USER = {
+  id: 'u-admin',
+  username: 'admin',
+  password: 'secret',
+  nome: 'Admin',
+  cognome: 'Hitora',
+  ruolo: 'admin',
+};
 
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <SettingsProvider>
         <ToastProvider>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </ToastProvider>
       </SettingsProvider>
     </MemoryRouter>,
@@ -48,6 +59,9 @@ function seedSquadra(squadra = SQUADRA) {
   localStorage.setItem('squadre', JSON.stringify([squadra]));
   localStorage.setItem('squadraAttiva', JSON.stringify(squadra.id));
   localStorage.setItem('impostazioni', JSON.stringify({ tema: 'sistema' }));
+  localStorage.setItem('utenti', JSON.stringify([ADMIN_USER]));
+  localStorage.setItem('sessioneUtente', JSON.stringify(ADMIN_USER.id));
+  notificaAuth();
 }
 
 beforeEach(() => {
@@ -74,7 +88,7 @@ describe('navigazione', () => {
     renderAt('/squadra');
     expect(screen.getByRole('heading', { name: 'Gestione giocatori' })).toBeInTheDocument();
     expect(screen.getByText('La rosa è vuota')).toBeInTheDocument();
-    expect(screen.getByText(/in rosa · Prima Divisione Maschile Blu/)).toBeInTheDocument();
+    expect(screen.getByText(/in rosa · Hitora Banzai/)).toBeInTheDocument();
   });
 
   it('mostra il calendario vuoto', () => {
@@ -83,18 +97,17 @@ describe('navigazione', () => {
     expect(screen.getByText('Nessuna partita in calendario')).toBeInTheDocument();
   });
 
-  it('mostra la pagina gestione squadre', () => {
+  it('reindirizza /squadre alla home nel modello a squadra unica', () => {
     renderAt('/squadre');
-    expect(screen.getByRole('heading', { name: 'Gestione squadre' })).toBeInTheDocument();
-    expect(screen.getByText(/1 squadra registrata/)).toBeInTheDocument();
-    expect(screen.getByText('Attiva')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: SQUADRA.nome })).toBeInTheDocument();
   });
 
-  it('invita a creare una squadra quando non ce ne sono', () => {
-    localStorage.clear();
+  it('mostra la schermata di login quando non c è nessun utente autenticato', () => {
+    localStorage.removeItem('sessioneUtente');
+    notificaAuth();
     renderAt('/home');
-    expect(screen.getByText('Nessuna squadra')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Gestisci le squadre/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hitora Banzai' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accedi' })).toBeInTheDocument();
   });
 });
 
@@ -224,26 +237,6 @@ describe('giocatori', () => {
     expect(await screen.findByText('Il nome deve avere almeno 2 caratteri')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
   });
-
-  it('isola la rosa della squadra attiva', () => {
-    localStorage.setItem(
-      'giocatori',
-      JSON.stringify([
-        {
-          nome: 'mario',
-          cognome: 'rossi',
-          numeroMaglia: 10,
-          ruolo: 'palleggiatore',
-          squadraId: 's1',
-        },
-      ]),
-    );
-    localStorage.setItem('squadre', JSON.stringify([SQUADRA, SQUADRA_2]));
-    localStorage.setItem('squadraAttiva', JSON.stringify('s2'));
-
-    renderAt('/squadra');
-    expect(screen.getByText('La rosa è vuota')).toBeInTheDocument();
-  });
 });
 
 describe('calendario', () => {
@@ -295,104 +288,8 @@ describe('calendario', () => {
   });
 });
 
-describe('squadre', () => {
-  it('aggiunge una nuova squadra', async () => {
-    renderAt('/squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Nuova' }));
-
-    fill('Nome *', 'Under 20');
-    fill('Stagione', '2026/2027');
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
-
-    expect(await screen.findByText('Under 20')).toBeInTheDocument();
-
-    const squadre = JSON.parse(localStorage.getItem('squadre'));
-    expect(squadre).toHaveLength(2);
-    expect(squadre[1]).toMatchObject({ nome: 'Under 20', stagione: '2026/2027' });
-  });
-
-  it('valida il nome obbligatorio', async () => {
-    renderAt('/squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Nuova' }));
-
-    fireEvent.change(screen.getByLabelText('Nome *'), { target: { value: 'u' } });
-    fireEvent.blur(screen.getByLabelText('Nome *'));
-
-    expect(await screen.findByText('Il nome deve avere almeno 2 caratteri')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
-  });
-
-  it("rende attiva un'altra squadra", async () => {
-    localStorage.setItem('squadre', JSON.stringify([SQUADRA, SQUADRA_2]));
-    renderAt('/squadre');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Rendi attiva' }));
-
-    expect(await screen.findByText(/attiva: Under 20/)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('squadraAttiva'))).toBe('s2');
-  });
-
-  it('elimina squadra e dati associati con conferma', async () => {
-    localStorage.setItem(
-      'giocatori',
-      JSON.stringify([
-        {
-          nome: 'mario',
-          cognome: 'rossi',
-          numeroMaglia: 10,
-          ruolo: 'palleggiatore',
-          squadraId: 's1',
-        },
-      ]),
-    );
-    localStorage.setItem(
-      'partite',
-      JSON.stringify([
-        {
-          data: '2026-01-01',
-          orarioInizio: '18:00',
-          avversario: 'lazio',
-          luogo: 'palestra x',
-          squadraId: 's1',
-        },
-      ]),
-    );
-    localStorage.setItem(
-      'scout',
-      JSON.stringify([
-        {
-          id: 'sc1',
-          squadraId: 's1',
-          data: '2026-01-01',
-          avversario: 'lazio',
-          squadraOsservata: 'propria',
-          setCorrente: 1,
-          sets: [{ n: 1, nostro: 0, loro: 0 }],
-          azioni: [],
-        },
-      ]),
-    );
-    renderAt('/squadre');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
-
-    const dialog = screen.getByRole('dialog', { name: 'Elimina squadra' });
-    expect(
-      within(dialog).getByText(/1 giocatori, le 1 partite associate e i 1 scout/),
-    ).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }));
-
-    expect(await screen.findByText('Nessuna squadra')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('squadre'))).toEqual([]);
-    expect(JSON.parse(localStorage.getItem('giocatori'))).toEqual([]);
-    expect(JSON.parse(localStorage.getItem('partite'))).toEqual([]);
-    expect(JSON.parse(localStorage.getItem('scout'))).toEqual([]);
-  });
-});
-
 describe('migrazione dati preesistenti', () => {
-  it("crea la prima squadra dall'identità delle vecchie impostazioni", () => {
+  it("crea la squadra unica dall'identità delle vecchie impostazioni", () => {
     localStorage.clear();
     localStorage.setItem(
       'impostazioni',
@@ -418,6 +315,9 @@ describe('migrazione dati preesistenti', () => {
         { data: '2026-01-01', orarioInizio: '18:00', avversario: 'lazio', luogo: 'palestra x' },
       ]),
     );
+    localStorage.setItem('utenti', JSON.stringify([ADMIN_USER]));
+    localStorage.setItem('sessioneUtente', JSON.stringify(ADMIN_USER.id));
+    notificaAuth();
 
     migraDati();
 
@@ -439,24 +339,6 @@ describe('migrazione dati preesistenti', () => {
 
     renderAt('/squadra');
     expect(screen.getByText('Mario Rossi')).toBeInTheDocument();
-  });
-
-  it('adotta i dati preesistenti quando si crea la prima squadra', async () => {
-    localStorage.clear();
-    localStorage.setItem(
-      'giocatori',
-      JSON.stringify([{ nome: 'luca', cognome: 'neri', numeroMaglia: 5, ruolo: 'centrale' }]),
-    );
-
-    renderAt('/squadre');
-    fireEvent.click(screen.getByRole('button', { name: 'Nuova' }));
-    fill('Nome *', 'Senior');
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
-
-    expect(await screen.findByText(/attiva: Senior/)).toBeInTheDocument();
-    const squadre = JSON.parse(localStorage.getItem('squadre'));
-    expect(squadre).toHaveLength(1);
-    expect(JSON.parse(localStorage.getItem('giocatori'))[0].squadraId).toBe(squadre[0].id);
   });
 });
 

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ClipboardList, UsersRound } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ClipboardList, RotateCcw, UsersRound } from 'lucide-react';
 import { getScout, salvaScout, SET_MASSIMO } from '../services/scout.js';
+import { useAuth } from '../components/AuthContext.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { getGiocatori } from '../services/giocatori.js';
 import { getSquadra } from '../services/squadre.js';
 import { shortDate } from '../lib/dates.js';
@@ -74,6 +76,8 @@ function setDaFormare(scout) {
 export default function ScoutSessione() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
+  const toast = useToast();
   const [scout, setScout] = useState(() => getScout(id));
   const [tab, setTab] = useState('inserimento');
   const [numeroSel, setNumeroSel] = useState(null);
@@ -86,6 +90,17 @@ export default function ScoutSessione() {
 
   /** Applica la modifica, la salva subito e aggiorna lo stato. */
   const aggiorna = (next) => setScout(salvaScout(next));
+
+  const toggleCompletato = () => {
+    const prossimo = !scout.completato;
+    aggiorna({ ...scout, completato: prossimo });
+    toast.show(
+      prossimo
+        ? 'Scout completato! I punti Fantavolley della partita sono ora calcolati.'
+        : 'Scout riaperto in modifica.',
+      prossimo ? 'success' : 'info',
+    );
+  };
 
   const salvaConvocati = (numeri) => {
     const rosa = getGiocatori(scout.squadraId);
@@ -465,6 +480,16 @@ export default function ScoutSessione() {
           <Button size="sm" variant="outline" onClick={() => setModificaConvocati(true)}>
             <UsersRound size={15} />
             Convocati
+          </Button>
+        )}
+        {isAdmin && scout.squadraOsservata === 'propria' && (
+          <Button
+            size="sm"
+            variant={scout.completato ? 'outline' : 'primary'}
+            onClick={toggleCompletato}
+          >
+            {scout.completato ? <RotateCcw size={15} /> : <CheckCircle2 size={15} />}
+            {scout.completato ? 'Riapri scout' : 'Completa scout'}
           </Button>
         )}
       </div>

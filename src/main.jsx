@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { SettingsProvider } from './components/SettingsContext.jsx';
 import { ToastProvider } from './components/Toast.jsx';
+import { AuthProvider } from './components/AuthContext.jsx';
 import './index.css';
 
 createRoot(document.getElementById('root')).render(
@@ -11,9 +12,11 @@ createRoot(document.getElementById('root')).render(
     <HashRouter>
       <SettingsProvider>
         <ToastProvider>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </ToastProvider>
       </SettingsProvider>
     </HashRouter>
-  </StrictMode>
+  </StrictMode>,
 );

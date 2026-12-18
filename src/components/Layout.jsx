@@ -3,24 +3,27 @@ import {
   CalendarDays,
   ClipboardList,
   House,
+  LogOut,
   Monitor,
   Moon,
   Settings,
-  Shirt,
+  Shield,
+  Sparkles,
   Sun,
   Users,
-  Volleyball,
 } from 'lucide-react';
 import { useSettings } from './SettingsContext.jsx';
+import { useAuth } from './AuthContext.jsx';
 import { useSquadraAttiva } from '../hooks/useSquadre.js';
-import { IconButton } from './ui.jsx';
+import LogoHB from './LogoHB.jsx';
+import { Badge, IconButton } from './ui.jsx';
 
 const NAV_ITEMS = [
   { to: '/home', label: 'Home', icon: House },
-  { to: '/squadre', label: 'Squadre', icon: Shirt },
   { to: '/squadra', label: 'Rosa', icon: Users },
   { to: '/calendario', label: 'Calendario', icon: CalendarDays },
   { to: '/scout', label: 'Scout', icon: ClipboardList },
+  { to: '/fanta', label: 'Fanta', icon: Sparkles },
   { to: '/impostazioni', label: 'Impostazioni', icon: Settings },
 ];
 
@@ -62,26 +65,25 @@ function ThemeToggle({ tema, onChange }) {
 
 export default function Layout() {
   const { settings, update } = useSettings();
+  const { utente, isAdmin, logout } = useAuth();
   const squadra = useSquadraAttiva();
   const { pathname } = useLocation();
-  // La schermata di scouting (non l'elenco o il form) usa tutta la larghezza:
-  // su desktop e tablet il rilievo dati ha bisogno di ogni pixel.
   const inScouting = /^\/scout\/(?!nuovo)/.test(pathname);
-  const titolo = squadra?.club || squadra?.nome || 'Volley Scout';
-  const sottotitolo = squadra
-    ? [squadra.nome !== titolo ? squadra.nome : null, squadra.stagione].filter(Boolean).join(' · ')
-    : 'Crea la tua prima squadra';
+
+  const titolo = 'Hitora Banzai';
+  const sottotitolo =
+    [squadra?.nome !== titolo ? squadra?.nome : null, squadra?.stagione]
+      .filter(Boolean)
+      .join(' · ') || 'Squadra · Scout · Fantavolley';
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b border-line bg-panel/85 backdrop-blur-lg">
         <div className="flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <NavLink to="/home" className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-lg shadow-accent/30">
-              <Volleyball size={22} strokeWidth={2} />
-            </span>
+            <LogoHB className="h-10 w-10 shrink-0 drop-shadow" />
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold tracking-tight text-ink sm:text-base">
+              <span className="block truncate text-sm font-bold tracking-tight text-ink sm:text-base">
                 {titolo}
               </span>
               <span className="block truncate text-[11px] font-medium text-ink-mute">
@@ -99,7 +101,27 @@ export default function Layout() {
             ))}
           </nav>
 
-          <ThemeToggle tema={settings.tema} onChange={(tema) => update({ tema })} />
+          <div className="flex shrink-0 items-center gap-2">
+            {utente && (
+              <div className="hidden items-center gap-1.5 sm:flex">
+                <span className="max-w-[120px] truncate text-xs font-medium text-ink-soft">
+                  {utente.nome}
+                </span>
+                {isAdmin && (
+                  <Badge className="bg-accent/15 text-accent-text ring-1 ring-accent/25">
+                    <Shield size={11} />
+                    Admin
+                  </Badge>
+                )}
+              </div>
+            )}
+            <ThemeToggle tema={settings.tema} onChange={(tema) => update({ tema })} />
+            {utente && (
+              <IconButton label="Esci dall'account" variant="outline" onClick={logout}>
+                <LogOut size={16} />
+              </IconButton>
+            )}
+          </div>
         </div>
       </header>
 
@@ -114,7 +136,7 @@ export default function Layout() {
       {/* In scouting il footer sparisce: ogni pixel serve ai dati */}
       {!inScouting && (
         <footer className="hidden border-t border-line py-6 text-center text-xs text-ink-faint sm:block">
-          Volley Scout{squadra ? ` · ${titolo}` : ''}
+          Hitora Banzai
           {squadra?.stagione ? ` · Stagione ${squadra.stagione}` : ''}
         </footer>
       )}

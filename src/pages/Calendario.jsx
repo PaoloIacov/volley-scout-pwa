@@ -7,7 +7,7 @@ import {
   MapPin,
   Pencil,
   Plus,
-  Shirt,
+  Sparkles,
   Trash,
   Upload,
 } from 'lucide-react';
@@ -15,6 +15,7 @@ import { getPartite, setPartite } from '../services/calendario.js';
 import { getSquadraAttiva } from '../services/squadre.js';
 import { openJSONFile } from '../lib/json-io.js';
 import { dayMonth, parseDate, shortDate, todayISO } from '../lib/dates.js';
+import { useAuth } from '../components/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import PartitaForm from '../forms/PartitaForm.jsx';
 import {
@@ -30,8 +31,9 @@ import {
 
 export default function Calendario() {
   const toast = useToast();
+  const { isAdmin } = useAuth();
   const squadra = getSquadraAttiva();
-  const [partite, setPartiteState] = useState(() => (squadra ? getPartite(squadra.id) : []));
+  const [partite, setPartiteState] = useState(() => getPartite(squadra.id));
   const [formState, setFormState] = useState(null); // { partita, index }
   const [toDelete, setToDelete] = useState(null); // { partita, index }
   const [pendingImport, setPendingImport] = useState(null);
@@ -81,21 +83,6 @@ export default function Calendario() {
     toast.show('Partite importate con successo!');
   };
 
-  if (!squadra) {
-    return (
-      <EmptyState
-        icon={Shirt}
-        title="Nessuna squadra attiva"
-        description="Aggiungi una squadra per poter comporre il calendario delle partite."
-        action={
-          <ButtonLink to="/squadre" variant="primary">
-            Gestisci le squadre
-          </ButtonLink>
-        }
-      />
-    );
-  }
-
   const today = todayISO();
   const todayTime = parseDate(today).getTime();
 
@@ -108,16 +95,18 @@ export default function Calendario() {
           partite.length === 1 ? 'partita' : 'partite'
         } in programma · ${squadra.nome}`}
         actions={
-          <>
-            <Button onClick={openNew}>
-              <Plus size={16} />
-              Nuova
-            </Button>
-            <Button variant="outline" onClick={handleImportClick}>
-              <Upload size={16} />
-              Importa calendario
-            </Button>
-          </>
+          isAdmin && (
+            <>
+              <Button onClick={openNew}>
+                <Plus size={16} />
+                Nuova
+              </Button>
+              <Button variant="outline" onClick={handleImportClick}>
+                <Upload size={16} />
+                Importa calendario
+              </Button>
+            </>
+          )
         }
       />
 
@@ -125,12 +114,18 @@ export default function Calendario() {
         <EmptyState
           icon={CalendarDays}
           title="Nessuna partita in calendario"
-          description="Aggiungi la prima partita oppure importa il calendario completo da un file JSON."
+          description={
+            isAdmin
+              ? 'Aggiungi la prima partita oppure importa il calendario completo da un file JSON.'
+              : 'Nessuna partita ancora inserita in calendario.'
+          }
           action={
-            <Button onClick={openNew}>
-              <Plus size={16} />
-              Aggiungi partita
-            </Button>
+            isAdmin && (
+              <Button onClick={openNew}>
+                <Plus size={16} />
+                Aggiungi partita
+              </Button>
+            )
           }
         />
       ) : (
@@ -192,24 +187,37 @@ export default function Calendario() {
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:ml-auto">
                   <ButtonLink
-                    to={`/scout/nuovo/${index}`}
+                    to="/fanta"
                     size="sm"
                     variant="outline"
-                    aria-label={`Scout contro ${partita.avversario}`}
+                    aria-label={`Fantavolley contro ${partita.avversario}`}
                   >
-                    <ClipboardList size={14} />
-                    Scout
+                    <Sparkles size={14} />
+                    Fanta
                   </ButtonLink>
-                  <IconButton label="Modifica" onClick={() => openEdit(partita, index)}>
-                    <Pencil size={15} />
-                  </IconButton>
-                  <IconButton
-                    label="Elimina"
-                    variant="danger"
-                    onClick={() => setToDelete({ partita, index })}
-                  >
-                    <Trash size={15} />
-                  </IconButton>
+                  {isAdmin && (
+                    <>
+                      <ButtonLink
+                        to={`/scout/nuovo/${index}`}
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Scout contro ${partita.avversario}`}
+                      >
+                        <ClipboardList size={14} />
+                        Scout
+                      </ButtonLink>
+                      <IconButton label="Modifica" onClick={() => openEdit(partita, index)}>
+                        <Pencil size={15} />
+                      </IconButton>
+                      <IconButton
+                        label="Elimina"
+                        variant="danger"
+                        onClick={() => setToDelete({ partita, index })}
+                      >
+                        <Trash size={15} />
+                      </IconButton>
+                    </>
+                  )}
                 </div>
               </Card>
             );

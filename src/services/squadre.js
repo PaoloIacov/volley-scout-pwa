@@ -8,13 +8,7 @@ const PARTITE_KEY = 'partite';
 const SCOUT_KEY = 'scout';
 const IMPOSTAZIONI_KEY = 'impostazioni';
 
-/** Identificativo univoco (con fallback dove crypto.randomUUID non esiste). */
-function newId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
+export const DEFAULT_SQUADRA_ID = 'hitora-banzai';
 
 /** Testo trimmato, o stringa vuota. */
 function text(value) {
@@ -25,11 +19,24 @@ function isList(value) {
   return Array.isArray(value) ? value.filter(Boolean) : [];
 }
 
+/** Squadra predefinita di Hitora Banzai. */
+export function squadraDefault() {
+  return {
+    id: DEFAULT_SQUADRA_ID,
+    nome: 'Hitora Banzai',
+    club: 'Hitora Banzai',
+    stagione: '',
+    foto: '',
+    fotoUrl: '',
+  };
+}
+
 /** Normalizza la squadra prima del salvataggio. */
 function normalizeSquadra(squadra) {
+  const nome = text(squadra?.nome) || 'Hitora Banzai';
   return {
-    id: squadra?.id ? String(squadra.id) : newId(),
-    nome: text(squadra?.nome),
+    id: squadra?.id ? String(squadra.id) : DEFAULT_SQUADRA_ID,
+    nome,
     club: text(squadra?.club),
     stagione: text(squadra?.stagione),
     /** Immagine caricata dal dispositivo (data URL). */
@@ -39,7 +46,7 @@ function normalizeSquadra(squadra) {
   };
 }
 
-/* Notifiche: header e pagine si aggiornano quando cambiano le squadre. */
+/* Notifiche: header e pagine si aggiornano quando cambiano i dati della squadra. */
 let versione = 0;
 const ascoltatori = new Set();
 
@@ -57,174 +64,158 @@ function notifica() {
   ascoltatori.forEach((ascoltatore) => ascoltatore());
 }
 
-/** Tutte le squadre registrate, nell'ordine di inserimento. */
-export function getSquadre() {
-  return isList(readJSON(STORAGE_KEY, [])).map(normalizeSquadra);
-}
-
-/** Sostituisce l'elenco squadre (usato dall'import del backup). */
-export function setSquadre(squadre) {
-  const list = isList(squadre).map(normalizeSquadra);
-  writeJSON(STORAGE_KEY, list);
-  notifica();
-  return list;
-}
-
-/** Singola squadra per id, oppure `null`. */
-export function getSquadra(id) {
-  if (!id) return null;
-  return getSquadre().find((squadra) => squadra.id === id) ?? null;
-}
-
 /**
- * Squadra attiva: quella selezionata dall'utente, in alternativa
- * la prima disponibile. `null` se non esiste ancora nessuna squadra.
+ * Restituisce l'unica squadra dell'app. Se lo storage è vuoto, inizializza
+ * automaticamente "Hitora Banzai" così l'app è subito pronta.
  */
 export function getSquadraAttiva() {
-  const squadre = getSquadre();
-  if (squadre.length === 0) return null;
-  const id = readJSON(ACTIVE_KEY, null);
-  return squadre.find((squadra) => squadra.id === id) ?? squadre[0];
+  const raw = isList(readJSON(STORAGE_KEY, [])).map(normalizeSquadra);
+  if (raw.length === 0) {
+    const def = squadraDefault();
+    writeJSON(STORAGE_KEY, [def]);
+    writeJSON(ACTIVE_KEY, def.id);
+    return def;
+  }
+  const activeId = readJSON(ACTIVE_KEY, null);
+  return raw.find((s) => s.id === activeId) ?? raw[0];
 }
 
-/** Seleziona la squadra attiva. */
+/** Alias esplicito per il modello a squadra unica. */
+export function getSquadraUnica() {
+  return getSquadraAttiva();
+}
+
+/** Mantiene compatibilità con il formato backup `squadre: [squadra]`. */
+export function getSquadre() {
+  return [getSquadraAttiva()];
+}
+
+/** Sostituisce la squadra dall'import del backup (mantenendo solo la squadra attiva). */
+export function setSquadre(squadre, preferredId = null) {
+  const list = isList(squadre).map(normalizeSquadra);
+  const scelta =
+    (preferredId ? list.find((s) => s.id === preferredId) : null) ??
+    list[0] ??
+    squadraDefault();
+  writeJSON(STORAGE_KEY, [scelta]);
+  writeJSON(ACTIVE_KEY, scelta.id);
+  notifica();
+  return [scelta];
+}
+
+/** Restituisce la squadra (compatibile con chiamate `getSquadra(id)`). */
+export function getSquadra(id) {
+  const unica = getSquadraAttiva();
+  if (!id || unica.id === id) return unica;
+  return unica;
+}
+
+/** Mantiene compatibilità con backup/import. */
 export function setSquadraAttiva(id) {
-  writeJSON(ACTIVE_KEY, id ?? null);
+  const unica = getSquadraAttiva();
+  writeJSON(ACTIVE_KEY, id || unica.id);
   notifica();
 }
 
 /**
  * Immagine di copertina della squadra: foto caricata o URL, oppure stringa
- * vuota (la UI mostra allora un motivo grafico generico).
+ * vuota (la UI mostra allora il logo HB stilizzato).
  */
 export function fotoSquadra(squadra) {
   return squadra?.foto || squadra?.fotoUrl || '';
 }
 
 /**
- * Inserisce o aggiorna una squadra; restituisce la voce salvata.
- * Creando la prima squadra, i dati preesistenti senza squadra (rosa e
- * calendario) vengono adottati da essa.
+ * Aggiorna i dati dell'unica squadra dell'app (nome, club, stagione, foto).
  */
 export function salvaSquadra(squadra) {
-  const normalized = normalizeSquadra(squadra);
-  const list = getSquadre();
-  const index = list.findIndex((voce) => voce.id === normalized.id);
-  const isPrimaSquadra = index < 0 && list.length === 0;
-
-  if (index >= 0) list[index] = normalized;
-  else list.push(normalized);
-
-  writeJSON(STORAGE_KEY, list);
-  // La prima squadra creata diventa automaticamente quella attiva.
-  if (!readJSON(ACTIVE_KEY, null)) writeJSON(ACTIVE_KEY, normalized.id);
-
-  if (isPrimaSquadra) assegnaOrfani(normalized.id);
-
+  const corrente = getSquadraAttiva();
+  const normalized = normalizeSquadra({ ...corrente, ...squadra, id: squadra?.id || corrente.id });
+  writeJSON(STORAGE_KEY, [normalized]);
+  writeJSON(ACTIVE_KEY, normalized.id);
+  assegnaTuttiASquadra(normalized.id);
   notifica();
   return normalized;
 }
 
-/** Numero di giocatori, partite e scout associati a una squadra. */
-export function contaDatiSquadra(id) {
-  return {
-    giocatori: isList(readJSON(GIOCATORI_KEY, [])).filter((g) => g.squadraId === id).length,
-    partite: isList(readJSON(PARTITE_KEY, [])).filter((p) => p.squadraId === id).length,
-    scout: isList(readJSON(SCOUT_KEY, [])).filter((s) => s.squadraId === id).length,
-  };
-}
-
-/**
- * Elimina la squadra e tutti i dati associati (rosa, calendario e scout).
- * La squadra attiva passa alla successiva disponibile.
- */
-export function rimuoviSquadra(id) {
-  writeJSON(
-    STORAGE_KEY,
-    getSquadre().filter((squadra) => squadra.id !== id),
-  );
-  writeJSON(
-    GIOCATORI_KEY,
-    isList(readJSON(GIOCATORI_KEY, [])).filter((giocatore) => giocatore.squadraId !== id),
-  );
-  writeJSON(
-    PARTITE_KEY,
-    isList(readJSON(PARTITE_KEY, [])).filter((partita) => partita.squadraId !== id),
-  );
-  writeJSON(
-    SCOUT_KEY,
-    isList(readJSON(SCOUT_KEY, [])).filter((scout) => scout.squadraId !== id),
-  );
-  writeJSON(ACTIVE_KEY, getSquadraAttiva()?.id ?? null);
-  notifica();
-}
-
-/** Assegna alla squadra indicata i giocatori, le partite e gli scout rimasti senza squadra. */
-function assegnaOrfani(squadraId) {
+/** Associa alla squadra unica eventuali giocatori, partite o scout rimasti orfani. */
+function assegnaTuttiASquadra(squadraId) {
   if (!squadraId) return;
   const giocatori = isList(readJSON(GIOCATORI_KEY, []));
   const partite = isList(readJSON(PARTITE_KEY, []));
   const scouts = isList(readJSON(SCOUT_KEY, []));
-  const orfaniG = giocatori.some((giocatore) => !giocatore.squadraId);
-  const orfaniP = partite.some((partita) => !partita.squadraId);
-  const orfaniS = scouts.some((scout) => !scout.squadraId);
-  if (!orfaniG && !orfaniP && !orfaniS) return;
 
-  writeJSON(
-    GIOCATORI_KEY,
-    giocatori.map((g) => (g.squadraId ? g : { ...g, squadraId })),
-  );
-  writeJSON(
-    PARTITE_KEY,
-    partite.map((p) => (p.squadraId ? p : { ...p, squadraId })),
-  );
-  writeJSON(
-    SCOUT_KEY,
-    scouts.map((s) => (s.squadraId ? s : { ...s, squadraId })),
-  );
+  if (giocatori.some((g) => !g.squadraId)) {
+    writeJSON(
+      GIOCATORI_KEY,
+      giocatori.map((g) => (g.squadraId ? g : { ...g, squadraId })),
+    );
+  }
+  if (partite.some((p) => !p.squadraId)) {
+    writeJSON(
+      PARTITE_KEY,
+      partite.map((p) => (p.squadraId ? p : { ...p, squadraId })),
+    );
+  }
+  if (scouts.some((s) => !s.squadraId)) {
+    writeJSON(
+      SCOUT_KEY,
+      scouts.map((s) => (s.squadraId ? s : { ...s, squadraId })),
+    );
+  }
 }
 
 /**
- * Migrazione dei dati scritti prima dell'introduzione delle squadre multiple:
- * 1. l'identità salvata nelle vecchie impostazioni (club, squadra, stagione,
- *    foto) diventa la prima squadra;
- * 2. rosa e calendario senza `squadraId` vengono assegnati alla squadra attiva;
- * 3. nelle impostazioni resta solo il tema.
+ * Migrazione verso Hitora Banzai (squadra unica):
+ * 1. se esistono vecchie impostazioni con identità squadra e nessuna squadra salvata,
+ *    le converte nell'unica squadra;
+ * 2. se in storage c'erano più squadre, tiene quella attiva come squadra unica
+ *    e conserva i relativi dati (adottando eventuali orfani);
+ * 3. se non esiste nessuna squadra, inizializza Hitora Banzai;
+ * 4. nelle impostazioni resta solo il tema.
  */
 export function migraDati() {
-  const raw = readJSON(IMPOSTAZIONI_KEY, null);
-  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
-  const giocatori = isList(readJSON(GIOCATORI_KEY, []));
-  const partite = isList(readJSON(PARTITE_KEY, []));
-  const scouts = isList(readJSON(SCOUT_KEY, []));
-  const haOrfani =
-    giocatori.some((g) => !g.squadraId) ||
-    partite.some((p) => !p.squadraId) ||
-    scouts.some((s) => !s.squadraId);
+  const rawImp = readJSON(IMPOSTAZIONI_KEY, null);
+  const source = rawImp && typeof rawImp === 'object' && !Array.isArray(rawImp) ? rawImp : null;
+  const rawSquadre = isList(readJSON(STORAGE_KEY, [])).map(normalizeSquadra);
+  const activeId = readJSON(ACTIVE_KEY, null);
 
-  let attiva = getSquadraAttiva();
-
-  const identita = source
-    ? {
-        nome: text(source.squadra),
-        club: text(source.club),
-        stagione: text(source.stagione),
-        foto: text(source.foto),
-        fotoUrl: text(source.fotoUrl),
-      }
-    : null;
-  const haIdentita = identita && Object.values(identita).some((value) => value !== '');
-
-  // Primo avvio con l'identità ancora nelle impostazioni: crea la squadra.
-  if (!attiva && haIdentita) {
-    attiva = salvaSquadra(identita);
-    setSquadraAttiva(attiva.id);
+  let unica = null;
+  if (rawSquadre.length > 0) {
+    unica = rawSquadre.find((s) => s.id === activeId) ?? rawSquadre[0];
+    if (rawSquadre.length > 1) {
+      // Mantiene i dati della squadra attiva (più gli eventuali orfani)
+      const keepId = unica.id;
+      const filtra = (key) => {
+        const list = isList(readJSON(key, []));
+        const filtrati = list
+          .filter((item) => !item.squadraId || item.squadraId === keepId)
+          .map((item) => ({ ...item, squadraId: keepId }));
+        writeJSON(key, filtrati);
+      };
+      filtra(GIOCATORI_KEY);
+      filtra(PARTITE_KEY);
+      filtra(SCOUT_KEY);
+    }
+    writeJSON(STORAGE_KEY, [unica]);
+    writeJSON(ACTIVE_KEY, unica.id);
+  } else {
+    const identita = source
+      ? {
+          nome: text(source.squadra) || 'Hitora Banzai',
+          club: text(source.club) || 'Hitora Banzai',
+          stagione: text(source.stagione),
+          foto: text(source.foto),
+          fotoUrl: text(source.fotoUrl),
+        }
+      : squadraDefault();
+    unica = normalizeSquadra(identita);
+    writeJSON(STORAGE_KEY, [unica]);
+    writeJSON(ACTIVE_KEY, unica.id);
   }
 
-  if (attiva && haOrfani) assegnaOrfani(attiva.id);
+  assegnaTuttiASquadra(unica.id);
 
-  // Le impostazioni precedenti contenevano identità, sede e allenamenti:
-  // da qui in poi resta solo il tema.
   if (source && Object.keys(source).some((key) => key !== 'tema')) {
     writeJSON(IMPOSTAZIONI_KEY, { tema: TEMI.includes(source.tema) ? source.tema : 'sistema' });
   }

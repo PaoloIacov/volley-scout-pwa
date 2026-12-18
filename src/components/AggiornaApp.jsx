@@ -31,7 +31,7 @@ export default function AggiornaApp() {
 
   useEffect(() => {
     if (!prontoOffline) return undefined;
-    toast.show("Volley Scout è pronto per l'uso offline.", 'info');
+    toast.show("Hitora Banzai è pronto per l'uso offline.", 'info');
     setProntoOffline(false);
     return undefined;
   }, [prontoOffline, setProntoOffline, toast]);
@@ -67,7 +67,7 @@ export default function AggiornaApp() {
           <div className="min-w-0">
             <p className="text-sm font-semibold text-ink">Nuova versione disponibile</p>
             <p className="mt-0.5 text-xs text-ink-mute">
-              Aggiorna Volley Scout per avere subito le ultime funzioni.
+              Aggiorna Hitora Banzai per avere subito le ultime funzioni.
             </p>
           </div>
         </div>

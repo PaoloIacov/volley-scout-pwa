@@ -21,6 +21,7 @@ import {
   statisticheGiocatore,
 } from '../lib/scout-stats.js';
 import { toItalianDate } from '../lib/dates.js';
+import { useAuth } from '../components/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import GiocatoreForm from '../forms/GiocatoreForm.jsx';
 import {
@@ -72,6 +73,7 @@ function CellaEsito({ valore, esito }) {
 export default function Giocatore() {
   const { id } = useParams();
   const squadra = useSquadraAttiva();
+  const { isAdmin } = useAuth();
   const toast = useToast();
   const [giocatore, setGiocatore] = useState(() => getGiocatore(id));
   const [formOpen, setFormOpen] = useState(false);
@@ -162,10 +164,12 @@ export default function Giocatore() {
                   <ArrowLeft size={15} />
                   Rosa
                 </ButtonLink>
-                <Button size="sm" onClick={() => setFormOpen(true)}>
-                  <Pencil size={15} />
-                  Modifica dati
-                </Button>
+                {isAdmin && (
+                  <Button size="sm" onClick={() => setFormOpen(true)}>
+                    <Pencil size={15} />
+                    Modifica dati
+                  </Button>
+                )}
               </div>
             </div>
           </div>

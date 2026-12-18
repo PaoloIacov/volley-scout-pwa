@@ -6,41 +6,40 @@ import {
   Clock,
   MapPin,
   Settings,
-  Shirt,
+  Sparkles,
   Trophy,
   Users,
-  Volleyball,
 } from 'lucide-react';
 import { getGiocatori } from '../services/giocatori.js';
 import { getPartite } from '../services/calendario.js';
-import { fotoSquadra, getSquadre } from '../services/squadre.js';
+import { getScoutList } from '../services/scout.js';
+import { getUtenti } from '../services/auth.js';
+import { getFanta } from '../services/fanta.js';
+import { fotoSquadra } from '../services/squadre.js';
 import { useSquadraAttiva } from '../hooks/useSquadre.js';
+import { useAuth } from '../components/AuthContext.jsx';
+import { costruisciClassificaFanta } from '../lib/fanta-scoring.js';
 import { parseDate, shortDate, todayISO } from '../lib/dates.js';
-import { Badge, ButtonLink, Card, EmptyState, Section } from '../components/ui.jsx';
+import LogoHB from '../components/LogoHB.jsx';
+import { Badge, ButtonLink, Card, Section } from '../components/ui.jsx';
 
 export default function Home() {
   const squadra = useSquadraAttiva();
-
-  if (!squadra) {
-    return (
-      <EmptyState
-        icon={Shirt}
-        title="Nessuna squadra"
-        description="Aggiungi una squadra per iniziare a gestire rosa dei giocatori e calendario partite."
-        action={
-          <ButtonLink to="/squadre" variant="primary">
-            Gestisci le squadre
-          </ButtonLink>
-        }
-      />
-    );
-  }
+  const { utente, isAdmin } = useAuth();
 
   const { club, stagione } = squadra;
   const copertina = fotoSquadra(squadra);
   const giocatori = getGiocatori(squadra.id);
   const partite = getPartite(squadra.id);
-  const squadre = getSquadre();
+  const scouts = getScoutList(squadra.id);
+  const classifica = costruisciClassificaFanta({
+    utenti: getUtenti(),
+    giocatori,
+    partite,
+    scouts,
+    fanta: getFanta(),
+  });
+  const miaRiga = classifica.find((r) => String(r.utenteId) === String(utente?.id));
 
   const todayTime = parseDate(todayISO()).getTime();
   const prossima = partite.find((p) => parseDate(p.dataISO).getTime() >= todayTime) ?? partite[0];
@@ -53,7 +52,12 @@ export default function Home() {
       icon: CalendarDays,
       to: '/calendario',
     },
-    { label: 'Squadre', value: squadre.length, icon: Shirt, to: '/squadre' },
+    {
+      label: miaRiga ? `Fantavolley (#${miaRiga.posizione})` : 'Fantavolley',
+      value: miaRiga ? `${miaRiga.totale} pt` : '0 pt',
+      icon: Sparkles,
+      to: '/fanta',
+    },
   ];
 
   return (
@@ -72,29 +76,47 @@ export default function Home() {
                 height={1200}
               />
             ) : (
-              /* Nessuna foto caricata: motivo grafico generico. */
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-accent via-accent-strong to-accent-hover">
-                <Volleyball size={72} strokeWidth={1.5} className="text-on-accent/50" />
+              /* Nessuna foto caricata: logo HB grande stilizzato. */
+              <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-accent via-accent-strong to-accent-hover p-6">
+                <LogoHB className="h-28 w-28 drop-shadow-2xl" showBg={false} />
+                <span className="text-xs font-bold uppercase tracking-[0.25em] text-on-accent/80">
+                  Hitora Banzai
+                </span>
               </div>
             )}
           </div>
           <div className="flex flex-col justify-center gap-4 p-5 sm:p-6 lg:p-8">
-            {stagione && (
-              <Badge className="w-fit bg-accent text-on-accent shadow-lg shadow-black/20">
-                Stagione {stagione}
-              </Badge>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {stagione && (
+                <Badge className="w-fit bg-accent text-on-accent shadow-lg shadow-black/20">
+                  Stagione {stagione}
+                </Badge>
+              )}
+              {utente && (
+                <Badge className="bg-panel-2 text-ink-soft ring-1 ring-line-strong">
+                  Ciao, {utente.nome} ({isAdmin ? 'Admin' : 'Giocatore'})
+                </Badge>
+              )}
+            </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl lg:text-4xl">
-                {squadra.nome}
+              <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl lg:text-4xl">
+                {squadra.nome || 'Hitora Banzai'}
               </h1>
-              {club && <p className="mt-1 text-sm text-ink-soft sm:text-base">{club}</p>}
+              {club && club !== squadra.nome && (
+                <p className="mt-1 text-sm text-ink-soft sm:text-base">{club}</p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <ButtonLink to="/scout/nuovo" variant="primary" size="sm">
-                <ClipboardList size={15} />
-                Nuovo scout
+              <ButtonLink to="/fanta" variant="primary" size="sm">
+                <Sparkles size={15} />
+                Fantavolley
               </ButtonLink>
+              {isAdmin && (
+                <ButtonLink to="/scout/nuovo" variant="outline" size="sm">
+                  <ClipboardList size={15} />
+                  Nuovo scout
+                </ButtonLink>
+              )}
               <ButtonLink to="/squadra" variant="outline" size="sm">
                 Vedi la rosa
                 <ChevronRight size={15} />
@@ -157,13 +179,19 @@ export default function Home() {
                 </span>
               </div>
             </div>
-            <Link
-              to="/calendario"
-              className="text-sm font-medium text-accent-text transition-colors hover:text-accent-hover"
-            >
-              Vedi tutto il calendario
-              <ChevronRight size={14} className="inline" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <ButtonLink to="/fanta" variant="primary" size="sm">
+                <Sparkles size={14} />
+                Inserisci pronostico Fantavolley
+              </ButtonLink>
+              <Link
+                to="/calendario"
+                className="text-sm font-medium text-accent-text transition-colors hover:text-accent-hover"
+              >
+                Vedi tutto il calendario
+                <ChevronRight size={14} className="inline" />
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="flex flex-1 flex-col justify-between gap-4">
@@ -172,7 +200,7 @@ export default function Home() {
               to="/calendario"
               className="text-sm font-medium text-accent-text transition-colors hover:text-accent-hover"
             >
-              Aggiungi la prima partita
+              Vai al calendario
               <ChevronRight size={14} className="inline" />
             </Link>
           </div>
@@ -186,8 +214,10 @@ export default function Home() {
             <Settings size={22} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">Personalizza l'app</p>
-            <p className="mt-0.5 truncate text-sm text-ink-soft">Tema, backup e ripristino dati</p>
+            <p className="text-sm font-semibold text-ink">Impostazioni &amp; Backup</p>
+            <p className="mt-0.5 truncate text-sm text-ink-soft">
+              Tema, account, backup JSON completo e sincronizzazione Drive
+            </p>
             <p className="mt-1 text-xs font-medium text-accent-text">Apri le impostazioni</p>
           </div>
           <ChevronRight

@@ -41,6 +41,7 @@ export default function PartitaForm({ open, partita, onCancel, onSave }) {
 
   const onSubmit = form.handleSubmit((values) => {
     onSave({
+      ...(partita?.id ? { id: partita.id } : {}),
       data: values.data,
       orarioInizio: values.orarioInizio,
       avversario: values.avversario.trim(),

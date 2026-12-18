@@ -1,7 +1,8 @@
-# Volley Scout PWA
+# Hitora Banzai
 
-Applicazione PWA per la gestione di **una o più squadre di pallavolo**: rosa dei
-giocatori, calendario partite, scout delle gare e statistiche.
+Applicazione PWA della squadra **Hitora Banzai**: gestione della rosa dei
+giocatori, calendario partite, scout statistico delle gare, accesso con login
+e **Fantavolley** con classifica e convalida Jolly.
 
 Riscritta completamente in **React** (Vite + Tailwind CSS v4), con interfaccia
 moderna, uniforme e responsive (tab bar dedicata su mobile), tema chiaro/scuro

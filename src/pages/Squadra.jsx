@@ -7,7 +7,6 @@ import {
   Plus,
   Shield,
   ShieldCheck,
-  Shirt,
   Trash,
   Upload,
   User,
@@ -19,12 +18,12 @@ import { getScoutList } from '../services/scout.js';
 import { getSquadraAttiva } from '../services/squadre.js';
 import { riconoscimentiSquadra } from '../lib/scout-stats.js';
 import { openJSONFile } from '../lib/json-io.js';
+import { useAuth } from '../components/AuthContext.jsx';
 import { useToast } from '../components/Toast.jsx';
 import GiocatoreForm from '../forms/GiocatoreForm.jsx';
 import Riconoscimenti from '../components/scout/Riconoscimenti.jsx';
 import {
   Button,
-  ButtonLink,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -48,8 +47,9 @@ function ruoloIcon(ruolo) {
 
 export default function Squadra() {
   const toast = useToast();
+  const { isAdmin } = useAuth();
   const squadra = getSquadraAttiva();
-  const [giocatori, setGiocatoriState] = useState(() => (squadra ? getGiocatori(squadra.id) : []));
+  const [giocatori, setGiocatoriState] = useState(() => getGiocatori(squadra.id));
   const [formOpen, setFormOpen] = useState(false);
   const [toDelete, setToDelete] = useState(null); // { giocatore, index }
   const [pendingImport, setPendingImport] = useState(null);
@@ -91,21 +91,6 @@ export default function Squadra() {
     toast.show('Giocatori importati con successo!');
   };
 
-  if (!squadra) {
-    return (
-      <EmptyState
-        icon={Shirt}
-        title="Nessuna squadra attiva"
-        description="Aggiungi una squadra per poter gestire la rosa dei giocatori."
-        action={
-          <ButtonLink to="/squadre" variant="primary">
-            Gestisci le squadre
-          </ButtonLink>
-        }
-      />
-    );
-  }
-
   const riconoscimenti = riconoscimentiSquadra(getScoutList(squadra.id), giocatori);
 
   return (
@@ -117,16 +102,18 @@ export default function Squadra() {
           giocatori.length === 1 ? 'giocatore' : 'giocatori'
         } in rosa · ${squadra.nome}`}
         actions={
-          <>
-            <Button onClick={openNew}>
-              <Plus size={16} />
-              Nuovo
-            </Button>
-            <Button variant="outline" onClick={handleImportClick}>
-              <Upload size={16} />
-              Importa
-            </Button>
-          </>
+          isAdmin && (
+            <>
+              <Button onClick={openNew}>
+                <Plus size={16} />
+                Nuovo
+              </Button>
+              <Button variant="outline" onClick={handleImportClick}>
+                <Upload size={16} />
+                Importa
+              </Button>
+            </>
+          )
         }
       />
 
@@ -134,12 +121,18 @@ export default function Squadra() {
         <EmptyState
           icon={Users}
           title="La rosa è vuota"
-          description="Aggiungi il primo giocatore oppure importa un file JSON exportato in precedenza."
+          description={
+            isAdmin
+              ? 'Aggiungi il primo giocatore oppure importa un file JSON esportato in precedenza.'
+              : 'La rosa non contiene ancora giocatori.'
+          }
           action={
-            <Button onClick={openNew}>
-              <Plus size={16} />
-              Aggiungi giocatore
-            </Button>
+            isAdmin && (
+              <Button onClick={openNew}>
+                <Plus size={16} />
+                Aggiungi giocatore
+              </Button>
+            )
           }
         />
       ) : (
@@ -183,13 +176,15 @@ export default function Squadra() {
                       className="shrink-0 text-ink-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink-mute"
                     />
                   </Link>
-                  <IconButton
-                    label="Elimina"
-                    variant="danger"
-                    onClick={() => setToDelete({ giocatore, index })}
-                  >
-                    <Trash size={15} />
-                  </IconButton>
+                  {isAdmin && (
+                    <IconButton
+                      label="Elimina"
+                      variant="danger"
+                      onClick={() => setToDelete({ giocatore, index })}
+                    >
+                      <Trash size={15} />
+                    </IconButton>
+                  )}
                 </div>
               </Card>
             );

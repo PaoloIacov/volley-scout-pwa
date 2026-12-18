@@ -114,9 +114,14 @@ function normalizeTipo(value) {
 /** Normalizza il record scout prima del salvataggio. */
 function normalizeScout(scout) {
   const sets = isList(scout?.sets).map(normalizeSet);
+  const partitaId = String(scout?.partitaId ?? '').trim();
   return {
     id: scout?.id ? String(scout.id) : newId(),
     squadraId: scout?.squadraId ?? '',
+    /** Collegamento alla partita del calendario (per Fantavolley). */
+    ...(partitaId ? { partitaId } : {}),
+    /** True quando lo scout è concluso e i punti Fantavolley possono essere calcolati. */
+    completato: Boolean(scout?.completato),
     /** Data della gara in ISO. */
     data: toISO(scout?.data) || '',
     orarioInizio: String(scout?.orarioInizio ?? '').trim(),
@@ -199,6 +204,13 @@ export function eliminaScout(id) {
     STORAGE_KEY,
     tutti().filter((scout) => scout.id !== id),
   );
+}
+
+/** Imposta lo stato completato di uno scout e restituisce lo scout aggiornato. */
+export function setScoutCompletato(id, completato) {
+  const scout = getScout(id);
+  if (!scout) return null;
+  return salvaScout({ ...scout, completato: Boolean(completato) });
 }
 
 /** Tutti gli scout di tutte le squadre (usato dal backup completo). */
