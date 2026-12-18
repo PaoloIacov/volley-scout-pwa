@@ -52,23 +52,37 @@ function CellaSintesi({ valore, tono, primo }) {
 
 /** Numero di maglia e nome del giocatore, come nella tabella del riepilogo. */
 function CellaGiocatore({ riga, onClick }) {
+  const contenuto = (
+    <>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-panel-2 text-sm font-bold text-ink ring-1 ring-line-strong tabular-nums">
+        {riga.numero}
+      </span>
+      {riga.nome && (
+        <span
+          className={`min-w-0 truncate text-sm font-medium text-ink ${
+            onClick ? 'underline decoration-line-strong underline-offset-2' : ''
+          }`}
+        >
+          {riga.nome}
+        </span>
+      )}
+    </>
+  );
+
   return (
     <td className="border-t border-line-strong/70 px-3 py-2">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={`Modifica dati di ${riga.nome || `N. ${riga.numero}`}`}
-        className="flex w-full items-center gap-2 text-left"
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-panel-2 text-sm font-bold text-ink ring-1 ring-line-strong tabular-nums">
-          {riga.numero}
-        </span>
-        {riga.nome && (
-          <span className="min-w-0 truncate text-sm font-medium text-ink underline decoration-line-strong underline-offset-2">
-            {riga.nome}
-          </span>
-        )}
-      </button>
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={`Modifica dati di ${riga.nome || `N. ${riga.numero}`}`}
+          className="flex w-full cursor-pointer items-center gap-2 text-left"
+        >
+          {contenuto}
+        </button>
+      ) : (
+        <div className="flex w-full items-center gap-2">{contenuto}</div>
+      )}
     </td>
   );
 }
@@ -92,6 +106,7 @@ export default function Totali({
   const perSet = new Map(
     scout.sets.map((set) => [set.n, costruisciRiepilogo(scout, giocatori, set.n)]),
   );
+  const puoModificare = Boolean(onAggiungi && onRimuovi);
   const [vista, setVista] = useState('partita');
   const [numeroModifica, setNumeroModifica] = useState(null);
 
@@ -133,8 +148,9 @@ export default function Totali({
         </div>
         <p className="font-medium text-ink">Nessun totale disponibile</p>
         <p className="max-w-sm text-sm text-ink-mute">
-          Registra qualche azione dalla tab Inserimento o dal Riepilogo: qui troverai i totali
-          di tutti i convocati, per set e per l&apos;intera partita.
+          {puoModificare
+            ? "Registra qualche azione dalla tab Inserimento o dal Riepilogo: qui troverai i totali di tutti i convocati, per set e per l'intera partita."
+            : "Non ci sono ancora azioni registrate in questo scout. I totali appariranno appena l'admin registrerà i dati."}
         </p>
       </Card>
     );
@@ -282,7 +298,10 @@ export default function Totali({
                     key={riga.numero}
                     className="transition-colors even:bg-panel-2/65 hover:bg-accent/5"
                   >
-                    <CellaGiocatore riga={riga} onClick={() => setNumeroModifica(riga.numero)} />
+                    <CellaGiocatore
+                      riga={riga}
+                      onClick={puoModificare ? () => setNumeroModifica(riga.numero) : undefined}
+                    />
                     {AZIONI.map((azione) => (
                       <Fragment key={azione.id}>
                         {ESITI.map((esito, i) => (
@@ -407,7 +426,10 @@ export default function Totali({
                   key={riga.numero}
                   className="transition-colors even:bg-panel-2/65 hover:bg-accent/5"
                 >
-                  <CellaGiocatore riga={riga} onClick={() => setNumeroModifica(riga.numero)} />
+                  <CellaGiocatore
+                      riga={riga}
+                      onClick={puoModificare ? () => setNumeroModifica(riga.numero) : undefined}
+                    />
                   {scout.sets.map((set) => {
                     const rigaSet = perSet
                       .get(set.n)
@@ -465,16 +487,18 @@ export default function Totali({
           </table>
         </div>
       </Card>
-      <ModificaGiocatoreModal
-        open={numeroModifica !== null}
-        numero={numeroModifica}
-        giocatoreId={partita.righe.find((riga) => riga.numero === numeroModifica)?.giocatoreId}
-        nome={partita.righe.find((riga) => riga.numero === numeroModifica)?.nome}
-        scout={scout}
-        onClose={() => setNumeroModifica(null)}
-        onAggiungi={onAggiungi}
-        onRimuovi={onRimuovi}
-      />
+      {puoModificare && (
+        <ModificaGiocatoreModal
+          open={numeroModifica !== null}
+          numero={numeroModifica}
+          giocatoreId={partita.righe.find((riga) => riga.numero === numeroModifica)?.giocatoreId}
+          nome={partita.righe.find((riga) => riga.numero === numeroModifica)?.nome}
+          scout={scout}
+          onClose={() => setNumeroModifica(null)}
+          onAggiungi={onAggiungi}
+          onRimuovi={onRimuovi}
+        />
+      )}
     </div>
   );
 }

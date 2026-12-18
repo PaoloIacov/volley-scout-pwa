@@ -51,8 +51,13 @@ function applicaPunti(sets, setN, deltaNostro, deltaLoro) {
   );
 }
 
-const TABS = [
+const TABS_ADMIN = [
   { value: 'inserimento', label: 'Inserimento' },
+  { value: 'riepilogo', label: 'Riepilogo' },
+  { value: 'totali', label: 'Totali' },
+];
+
+const TABS_LETTURA = [
   { value: 'riepilogo', label: 'Riepilogo' },
   { value: 'totali', label: 'Totali' },
 ];
@@ -79,17 +84,20 @@ export default function ScoutSessione() {
   const { isAdmin } = useAuth();
   const toast = useToast();
   const [scout, setScout] = useState(() => getScout(id));
-  const [tab, setTab] = useState('inserimento');
+  const [tab, setTab] = useState(() => (isAdmin ? 'inserimento' : 'riepilogo'));
   const [numeroSel, setNumeroSel] = useState(null);
   const [azioneSel, setAzioneSel] = useState(null);
   /** Set in attesa di conferma per l'eliminazione (null = nessuna). */
   const [setDaEliminare, setSetDaEliminare] = useState(null);
   /** Set per cui si stanno scegliendo i titolari (null = modale chiusa). */
-  const [setFormazione, setSetFormazione] = useState(() => setDaFormare(scout));
+  const [setFormazione, setSetFormazione] = useState(() => (isAdmin ? setDaFormare(scout) : null));
   const [modificaConvocati, setModificaConvocati] = useState(false);
 
-  /** Applica la modifica, la salva subito e aggiorna lo stato. */
-  const aggiorna = (next) => setScout(salvaScout(next));
+  /** Applica la modifica, la salva subito e aggiorna lo stato (solo Admin). */
+  const aggiorna = (next) => {
+    if (!isAdmin) return;
+    setScout(salvaScout(next));
+  };
 
   const toggleCompletato = () => {
     const prossimo = !scout.completato;
@@ -170,6 +178,11 @@ export default function ScoutSessione() {
   };
 
   const selezionaSet = (n) => {
+    if (!isAdmin) {
+      // In sola lettura cambia il set visualizzato localmente senza scrivere in storage.
+      setScout((prev) => (prev ? { ...prev, setCorrente: n } : prev));
+      return;
+    }
     aggiorna({ ...scout, setCorrente: n });
     // A ogni nuovo set si scelgono i titolari (se non sono già impostati).
     if (
@@ -476,7 +489,7 @@ export default function ScoutSessione() {
         <Badge className="shrink-0 bg-accent/15 text-accent-text ring-1 ring-accent/25">
           {scout.azioni.length} {scout.azioni.length === 1 ? 'azione' : 'azioni'}
         </Badge>
-        {scout.squadraOsservata === 'propria' && (
+        {isAdmin && scout.squadraOsservata === 'propria' && (
           <Button size="sm" variant="outline" onClick={() => setModificaConvocati(true)}>
             <UsersRound size={15} />
             Convocati
@@ -498,30 +511,36 @@ export default function ScoutSessione() {
       <div className="sticky top-16 z-30 -mx-1 space-y-2 bg-app/95 px-1 pb-2 pt-1 backdrop-blur">
         <BarraPunteggio
           scout={scout}
-          onCambiaPunteggio={cambiaPunteggio}
-          onDeltaPunteggio={deltaPunteggio}
+          readOnly={!isAdmin}
+          onCambiaPunteggio={isAdmin ? cambiaPunteggio : undefined}
+          onDeltaPunteggio={isAdmin ? deltaPunteggio : undefined}
           onSelezionaSet={selezionaSet}
-          onAggiungiSet={aggiungiSet}
-          onErroreGenerico={registraErroreGenerico}
-          onErroreAvversario={registraErroreAvversario}
-          onEliminaSet={richiediEliminaSet}
+          onAggiungiSet={isAdmin ? aggiungiSet : undefined}
+          onErroreGenerico={isAdmin ? registraErroreGenerico : undefined}
+          onErroreAvversario={isAdmin ? registraErroreAvversario : undefined}
+          onEliminaSet={isAdmin ? richiediEliminaSet : undefined}
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SegmentedControl ariaLabel="Sezione scout" options={TABS} value={tab} onChange={setTab} />
-          {tab !== 'inserimento' && !riepilogoVuoto && (
+          <SegmentedControl
+            ariaLabel="Sezione scout"
+            options={isAdmin ? TABS_ADMIN : TABS_LETTURA}
+            value={!isAdmin && tab === 'inserimento' ? 'riepilogo' : tab}
+            onChange={setTab}
+          />
+          {(tab !== 'inserimento' || !isAdmin) && !riepilogoVuoto && (
             <AzioniRiepilogo
               scout={scout}
               giocatori={giocatori}
               squadraNome={squadra?.nome ?? ''}
               puoAnnullare={puoAnnullare}
-              onAnnullaUltimo={annullaUltimo}
+              onAnnullaUltimo={isAdmin ? annullaUltimo : undefined}
             />
           )}
         </div>
       </div>
 
-      {tab === 'inserimento' ? (
+      {isAdmin && tab === 'inserimento' ? (
         <Inserimento
           scout={scout}
           giocatori={giocatori}
@@ -537,54 +556,58 @@ export default function ScoutSessione() {
           onRimuoviGenerico={rimuoviGenerico}
           onRimuoviErroreAvversario={rimuoviErroreAvversario}
         />
-      ) : tab === 'riepilogo' ? (
+      ) : tab === 'totali' ? (
+        <Totali
+          scout={scout}
+          giocatori={giocatori}
+          onAggiungi={isAdmin ? registra : undefined}
+          onRimuovi={isAdmin ? rimuoviAzione : undefined}
+        />
+      ) : (
         <Riepilogo
           scout={scout}
           giocatori={giocatori}
           formazione={formazione}
-          onRegistra={registra}
-          onSostituisci={sostituisci}
-          onScegliFormazione={() => setSetFormazione(scout.setCorrente)}
-        />
-      ) : (
-        <Totali
-          scout={scout}
-          giocatori={giocatori}
-          onAggiungi={registra}
-          onRimuovi={rimuoviAzione}
+          onRegistra={isAdmin ? registra : undefined}
+          onSostituisci={isAdmin ? sostituisci : undefined}
+          onScegliFormazione={isAdmin ? () => setSetFormazione(scout.setCorrente) : undefined}
         />
       )}
 
-      <FormazioneModal
-        open={setFormazione !== null}
-        numeroSet={setFormazione ?? scout.setCorrente}
-        giocatori={giocatori}
-        convocati={convocatiNumeri}
-        iniziale={formazioneIniziale}
-        onCancel={() => setSetFormazione(null)}
-        onConfirm={confermaFormazione}
-      />
+      {isAdmin && (
+        <>
+          <FormazioneModal
+            open={setFormazione !== null}
+            numeroSet={setFormazione ?? scout.setCorrente}
+            giocatori={giocatori}
+            convocati={convocatiNumeri}
+            iniziale={formazioneIniziale}
+            onCancel={() => setSetFormazione(null)}
+            onConfirm={confermaFormazione}
+          />
 
-      <ConvocatiModal
-        open={modificaConvocati}
-        tipo={scout.tipo}
-        giocatori={giocatori}
-        convocati={convocatiNumeri}
-        onCancel={() => setModificaConvocati(false)}
-        onConfirm={salvaConvocati}
-      />
+          <ConvocatiModal
+            open={modificaConvocati}
+            tipo={scout.tipo}
+            giocatori={giocatori}
+            convocati={convocatiNumeri}
+            onCancel={() => setModificaConvocati(false)}
+            onConfirm={salvaConvocati}
+          />
 
-      <ConfirmDialog
-        open={setDaEliminare !== null}
-        title="Elimina set"
-        message={
-          setDaEliminare !== null &&
-          `Nel set ${setDaEliminare} ci sono ${descriviSet(setDaEliminare).elenco}. Eliminandolo i dati verranno persi per sempre: vuoi davvero eliminarlo?`
-        }
-        confirmLabel="Elimina"
-        onConfirm={confermaEliminaSet}
-        onCancel={() => setSetDaEliminare(null)}
-      />
+          <ConfirmDialog
+            open={setDaEliminare !== null}
+            title="Elimina set"
+            message={
+              setDaEliminare !== null &&
+              `Nel set ${setDaEliminare} ci sono ${descriviSet(setDaEliminare).elenco}. Eliminandolo i dati verranno persi per sempre: vuoi davvero eliminarlo?`
+            }
+            confirmLabel="Elimina"
+            onConfirm={confermaEliminaSet}
+            onCancel={() => setSetDaEliminare(null)}
+          />
+        </>
+      )}
     </div>
   );
 }

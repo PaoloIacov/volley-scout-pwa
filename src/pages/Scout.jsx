@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Calendar, CheckCircle2, ClipboardList, Clock, MapPin, Plus, Trash } from 'lucide-react';
 import { creaScout, eliminaScout, getScoutList } from '../services/scout.js';
 import { getPartite } from '../services/calendario.js';
@@ -30,9 +30,15 @@ export default function Scout() {
   const [scoutList, setScoutList] = useState(() => getScoutList(squadra.id));
   const [toDelete, setToDelete] = useState(null); // scout da eliminare
 
+  const richiestaNuovo = pathname === '/scout/nuovo' || partitaIndex !== undefined;
+
+  // Solo gli admin possono creare nuovi scout.
+  if (!isAdmin && richiestaNuovo) {
+    return <Navigate to="/scout" replace />;
+  }
+
   // Arrivo da "/scout/nuovo" (Home) o da "/scout/nuovo/:partitaIndex" (Calendario).
-  const formAperto =
-    isAdmin && (pathname === '/scout/nuovo' || partitaIndex !== undefined);
+  const formAperto = isAdmin && richiestaNuovo;
 
   const prefill = (() => {
     if (partitaIndex === undefined) return null;
@@ -51,12 +57,14 @@ export default function Scout() {
   const chiudiForm = () => navigate('/scout', { replace: true });
 
   const handleSave = (dati) => {
+    if (!isAdmin) return;
     const scout = creaScout({ ...dati, squadraId: squadra.id });
     toast.show(`Scout contro ${scout.avversario} creato. Buon lavoro!`);
     navigate(`/scout/${scout.id}`, { replace: true });
   };
 
   const handleDelete = () => {
+    if (!isAdmin || !toDelete) return;
     eliminaScout(toDelete.id);
     setScoutList(getScoutList(squadra.id));
     setToDelete(null);
@@ -193,17 +201,19 @@ export default function Scout() {
         />
       )}
 
-      <ConfirmDialog
-        open={Boolean(toDelete)}
-        title="Elimina scout"
-        message={
-          toDelete &&
-          `Sei sicuro di voler eliminare lo scout contro ${toDelete.avversario}? Verranno persi i ${toDelete.azioni.length} dati rilevati. L'operazione non può essere annullata.`
-        }
-        confirmLabel="Elimina"
-        onConfirm={handleDelete}
-        onCancel={() => setToDelete(null)}
-      />
+      {isAdmin && (
+        <ConfirmDialog
+          open={Boolean(toDelete)}
+          title="Elimina scout"
+          message={
+            toDelete &&
+            `Sei sicuro di voler eliminare lo scout contro ${toDelete.avversario}? Verranno persi i ${toDelete.azioni.length} dati rilevati. L'operazione non può essere annullata.`
+          }
+          confirmLabel="Elimina"
+          onConfirm={handleDelete}
+          onCancel={() => setToDelete(null)}
+        />
+      )}
     </div>
   );
 }

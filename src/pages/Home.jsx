@@ -216,7 +216,9 @@ export default function Home() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-ink">Impostazioni &amp; Backup</p>
             <p className="mt-0.5 truncate text-sm text-ink-soft">
-              Tema, account, backup JSON completo e sincronizzazione Drive
+              {isAdmin
+                ? 'Dati squadra, foto, utenti, tema e backup completo'
+                : 'Tema, account e sincronizzazione dati'}
             </p>
             <p className="mt-1 text-xs font-medium text-accent-text">Apri le impostazioni</p>
           </div>

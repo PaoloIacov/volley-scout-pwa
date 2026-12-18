@@ -191,7 +191,7 @@ export default function Fantavolley() {
   };
 
   const handleDeletePronostico = () => {
-    if (!daEliminare) return;
+    if (!isAdmin || !daEliminare) return;
     eliminaPronostico(daEliminare.id);
     setDaEliminare(null);
     toast.show('Pronostico eliminato.', 'info');
@@ -208,11 +208,13 @@ export default function Fantavolley() {
   };
 
   const handleSaveRegole = () => {
+    if (!isAdmin) return;
     salvaRegoleFanta(regoleBozza);
     toast.show('Schema punteggi Fantavolley aggiornato!');
   };
 
   const handleResetRegole = () => {
+    if (!isAdmin) return;
     setRegoleBozza({ ...REGOLE_PUNTI_FANTA_DEFAULT });
     salvaRegoleFanta(REGOLE_PUNTI_FANTA_DEFAULT);
     toast.show('Punteggi simbolici predefiniti ripristinati.', 'info');
@@ -965,7 +967,7 @@ export default function Fantavolley() {
         />
       )}
 
-      {jollyPartita && (
+      {isAdmin && jollyPartita && (
         <ConvalidaJollyModal
           open
           partita={jollyPartita}
@@ -982,7 +984,7 @@ export default function Fantavolley() {
         />
       )}
 
-      {esitoModal && (
+      {isAdmin && esitoModal && (
         <AdminEsitoModal
           key={esitoModal.partita.id}
           open
@@ -1004,7 +1006,7 @@ export default function Fantavolley() {
         />
       )}
 
-      {rettificaRiga && (
+      {isAdmin && rettificaRiga && (
         <AdminRettificaModal
           key={rettificaRiga.utenteId}
           open
@@ -1018,14 +1020,16 @@ export default function Fantavolley() {
         />
       )}
 
-      <ConfirmDialog
-        open={Boolean(daEliminare)}
-        title="Elimina pronostico"
-        message="Vuoi davvero eliminare questo pronostico? I relativi punti verranno rimossi dalla classifica."
-        confirmLabel="Elimina"
-        onConfirm={handleDeletePronostico}
-        onCancel={() => setDaEliminare(null)}
-      />
+      {isAdmin && (
+        <ConfirmDialog
+          open={Boolean(daEliminare)}
+          title="Elimina pronostico"
+          message="Vuoi davvero eliminare questo pronostico? I relativi punti verranno rimossi dalla classifica."
+          confirmLabel="Elimina"
+          onConfirm={handleDeletePronostico}
+          onCancel={() => setDaEliminare(null)}
+        />
+      )}
     </div>
   );
 }

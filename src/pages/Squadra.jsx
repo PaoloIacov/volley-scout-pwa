@@ -59,15 +59,20 @@ export default function Squadra() {
     setGiocatoriState(getGiocatori(squadra.id));
   };
 
-  const openNew = () => setFormOpen(true);
+  const openNew = () => {
+    if (!isAdmin) return;
+    setFormOpen(true);
+  };
 
   const handleSave = (giocatore) => {
+    if (!isAdmin) return;
     persist([...giocatori, giocatore]);
     setFormOpen(false);
     toast.show('Giocatore aggiunto alla rosa.');
   };
 
   const handleDelete = () => {
+    if (!isAdmin || !toDelete) return;
     const { giocatore, index } = toDelete;
     persist(giocatori.filter((_, i) => i !== index));
     setToDelete(null);
@@ -75,6 +80,7 @@ export default function Squadra() {
   };
 
   const handleImportClick = async () => {
+    if (!isAdmin) return;
     const data = await openJSONFile();
     if (data === null) return;
     if (data?.__invalid || !Array.isArray(data)) {
@@ -85,6 +91,7 @@ export default function Squadra() {
   };
 
   const confirmImport = () => {
+    if (!isAdmin || !pendingImport) return;
     setGiocatori(squadra.id, pendingImport);
     setGiocatoriState(getGiocatori(squadra.id));
     setPendingImport(null);
@@ -97,7 +104,7 @@ export default function Squadra() {
     <div className="space-y-6">
       <PageHeader
         icon={Users}
-        title="Gestione giocatori"
+        title={isAdmin ? 'Gestione giocatori' : 'Rosa squadra'}
         subtitle={`${giocatori.length} ${
           giocatori.length === 1 ? 'giocatore' : 'giocatori'
         } in rosa · ${squadra.nome}`}
@@ -198,35 +205,39 @@ export default function Squadra() {
         sottotitolo="Statistiche cumulative di tutti gli scout della squadra."
       />
 
-      <GiocatoreForm
-        open={formOpen}
-        giocatore={null}
-        onCancel={() => setFormOpen(false)}
-        onSave={handleSave}
-      />
+      {isAdmin && (
+        <>
+          <GiocatoreForm
+            open={formOpen}
+            giocatore={null}
+            onCancel={() => setFormOpen(false)}
+            onSave={handleSave}
+          />
 
-      <ConfirmDialog
-        open={Boolean(toDelete)}
-        title="Elimina giocatore"
-        message={
-          toDelete &&
-          `Sei sicuro di voler eliminare ${toDelete.giocatore.nome} ${toDelete.giocatore.cognome}? L'operazione non può essere annullata.`
-        }
-        confirmLabel="Elimina"
-        onConfirm={handleDelete}
-        onCancel={() => setToDelete(null)}
-      />
+          <ConfirmDialog
+            open={Boolean(toDelete)}
+            title="Elimina giocatore"
+            message={
+              toDelete &&
+              `Sei sicuro di voler eliminare ${toDelete.giocatore.nome} ${toDelete.giocatore.cognome}? L'operazione non può essere annullata.`
+            }
+            confirmLabel="Elimina"
+            onConfirm={handleDelete}
+            onCancel={() => setToDelete(null)}
+          />
 
-      <ConfirmDialog
-        open={Boolean(pendingImport)}
-        title="Importa giocatori"
-        message={`Vuoi sostituire i ${giocatori.length} giocatori attuali con i ${
-          pendingImport?.length ?? 0
-        } giocatori importati?`}
-        confirmLabel="Sostituisci"
-        onConfirm={confirmImport}
-        onCancel={() => setPendingImport(null)}
-      />
+          <ConfirmDialog
+            open={Boolean(pendingImport)}
+            title="Importa giocatori"
+            message={`Vuoi sostituire i ${giocatori.length} giocatori attuali con i ${
+              pendingImport?.length ?? 0
+            } giocatori importati?`}
+            confirmLabel="Sostituisci"
+            onConfirm={confirmImport}
+            onCancel={() => setPendingImport(null)}
+          />
+        </>
+      )}
     </div>
   );
 }

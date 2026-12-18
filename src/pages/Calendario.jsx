@@ -43,11 +43,18 @@ export default function Calendario() {
     setPartiteState(getPartite(squadra.id));
   };
 
-  const openNew = () => setFormState({ partita: null, index: -1 });
+  const openNew = () => {
+    if (!isAdmin) return;
+    setFormState({ partita: null, index: -1 });
+  };
 
-  const openEdit = (partita, index) => setFormState({ partita, index });
+  const openEdit = (partita, index) => {
+    if (!isAdmin) return;
+    setFormState({ partita, index });
+  };
 
   const handleSave = (partita) => {
+    if (!isAdmin || !formState) return;
     const list = [...partite];
     if (formState.index >= 0) list[formState.index] = partita;
     else list.push(partita);
@@ -59,6 +66,7 @@ export default function Calendario() {
   };
 
   const handleDelete = () => {
+    if (!isAdmin || !toDelete) return;
     const { partita, index } = toDelete;
     persist(partite.filter((_, i) => i !== index));
     setToDelete(null);
@@ -66,6 +74,7 @@ export default function Calendario() {
   };
 
   const handleImportClick = async () => {
+    if (!isAdmin) return;
     const data = await openJSONFile();
     if (data === null) return;
     const partiteImportate = Array.isArray(data) ? data : data?.partite;
@@ -77,6 +86,7 @@ export default function Calendario() {
   };
 
   const confirmImport = () => {
+    if (!isAdmin || !pendingImport) return;
     setPartite(squadra.id, pendingImport);
     setPartiteState(getPartite(squadra.id));
     setPendingImport(null);
@@ -225,7 +235,7 @@ export default function Calendario() {
         </div>
       )}
 
-      {formState && (
+      {isAdmin && formState && (
         <PartitaForm
           key={formState.index >= 0 ? `edit-${formState.index}` : 'new'}
           open
@@ -235,28 +245,32 @@ export default function Calendario() {
         />
       )}
 
-      <ConfirmDialog
-        open={Boolean(toDelete)}
-        title="Elimina partita"
-        message={
-          toDelete &&
-          `Sei sicuro di voler eliminare la partita contro ${toDelete.partita.avversario}? L'operazione non può essere annullata.`
-        }
-        confirmLabel="Elimina"
-        onConfirm={handleDelete}
-        onCancel={() => setToDelete(null)}
-      />
+      {isAdmin && (
+        <>
+          <ConfirmDialog
+            open={Boolean(toDelete)}
+            title="Elimina partita"
+            message={
+              toDelete &&
+              `Sei sicuro di voler eliminare la partita contro ${toDelete.partita.avversario}? L'operazione non può essere annullata.`
+            }
+            confirmLabel="Elimina"
+            onConfirm={handleDelete}
+            onCancel={() => setToDelete(null)}
+          />
 
-      <ConfirmDialog
-        open={Boolean(pendingImport)}
-        title="Importa partite"
-        message={`Vuoi sostituire le ${partite.length} partite attuali con le ${
-          pendingImport?.length ?? 0
-        } partite importate?`}
-        confirmLabel="Sostituisci"
-        onConfirm={confirmImport}
-        onCancel={() => setPendingImport(null)}
-      />
+          <ConfirmDialog
+            open={Boolean(pendingImport)}
+            title="Importa partite"
+            message={`Vuoi sostituire le ${partite.length} partite attuali con le ${
+              pendingImport?.length ?? 0
+            } partite importate?`}
+            confirmLabel="Sostituisci"
+            onConfirm={confirmImport}
+            onCancel={() => setPendingImport(null)}
+          />
+        </>
+      )}
     </div>
   );
 }

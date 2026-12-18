@@ -80,6 +80,7 @@ export default function Impostazioni() {
   };
 
   const handleDriveExport = async () => {
+    if (!isAdmin) return;
     setDriveBusy('export');
     try {
       await uploadJSONToDrive(buildBackup(settings), timestampJSON('backup_hitora_banzai'));
@@ -142,12 +143,14 @@ export default function Impostazioni() {
   };
 
   const handleSaveSquadra = (dati) => {
+    if (!isAdmin) return;
     salvaSquadra(dati);
     setSquadraFormOpen(false);
     toast.show('Dati della squadra aggiornati.');
   };
 
   const toggleRuolo = (target) => {
+    if (!isAdmin) return;
     const prossimo = target.ruolo === 'admin' ? 'giocatore' : 'admin';
     aggiornaRuoloUtente(target.id, prossimo);
     refreshUtenti();
@@ -155,7 +158,7 @@ export default function Impostazioni() {
   };
 
   const confirmDeleteUtente = () => {
-    if (!utenteDaEliminare) return;
+    if (!isAdmin || !utenteDaEliminare) return;
     eliminaUtente(utenteDaEliminare.id);
     refreshUtenti();
     setUtenteDaEliminare(null);
@@ -167,7 +170,11 @@ export default function Impostazioni() {
       <PageHeader
         icon={Settings}
         title="Impostazioni"
-        subtitle="Account, dati squadra, aspetto e backup JSON completo"
+        subtitle={
+          isAdmin
+            ? 'Account, dati squadra, utenti, aspetto e backup JSON completo'
+            : 'Account, aspetto e sincronizzazione dati'
+        }
       />
 
       {/* Account corrente */}
@@ -333,15 +340,17 @@ export default function Impostazioni() {
             <Download size={16} />
             Esporta tutto
           </Button>
-          <Button
-            variant="outline"
-            onClick={handleDriveExport}
-            disabled={!googleDriveConfigurato() || driveBusy !== ''}
-            title={!googleDriveConfigurato() ? 'Configura VITE_GOOGLE_CLIENT_ID' : undefined}
-          >
-            <Cloud size={16} />
-            {driveBusy === 'export' ? 'Esporto…' : 'Esporta su Drive'}
-          </Button>
+          {isAdmin && (
+            <Button
+              variant="outline"
+              onClick={handleDriveExport}
+              disabled={!googleDriveConfigurato() || driveBusy !== ''}
+              title={!googleDriveConfigurato() ? 'Configura VITE_GOOGLE_CLIENT_ID' : undefined}
+            >
+              <Cloud size={16} />
+              {driveBusy === 'export' ? 'Esporto…' : 'Esporta su Drive'}
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={handleDriveRefresh}
@@ -368,7 +377,7 @@ export default function Impostazioni() {
         </p>
       </Section>
 
-      {squadraFormOpen && (
+      {isAdmin && squadraFormOpen && (
         <SquadraForm
           open
           squadra={squadra}
@@ -397,17 +406,19 @@ export default function Impostazioni() {
         onCancel={() => setConfirmReset(false)}
       />
 
-      <ConfirmDialog
-        open={Boolean(utenteDaEliminare)}
-        title="Elimina utente"
-        message={
-          utenteDaEliminare &&
-          `Vuoi eliminare l'account di ${utenteDaEliminare.nome} ${utenteDaEliminare.cognome} (@${utenteDaEliminare.username})?`
-        }
-        confirmLabel="Elimina"
-        onConfirm={confirmDeleteUtente}
-        onCancel={() => setUtenteDaEliminare(null)}
-      />
+      {isAdmin && (
+        <ConfirmDialog
+          open={Boolean(utenteDaEliminare)}
+          title="Elimina utente"
+          message={
+            utenteDaEliminare &&
+            `Vuoi eliminare l'account di ${utenteDaEliminare.nome} ${utenteDaEliminare.cognome} (@${utenteDaEliminare.username})?`
+          }
+          confirmLabel="Elimina"
+          onConfirm={confirmDeleteUtente}
+          onCancel={() => setUtenteDaEliminare(null)}
+        />
+      )}
     </div>
   );
 }

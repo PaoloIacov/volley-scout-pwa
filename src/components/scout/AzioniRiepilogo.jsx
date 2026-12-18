@@ -44,16 +44,18 @@ export default function AzioniRiepilogo({
 
   return (
     <div className="flex items-center gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onAnnullaUltimo}
-        disabled={!puoAnnullare}
-        title="Rimuove l'ultimo dato inserito, riportando indietro il punteggio"
-      >
-        <Undo2 size={15} />
-        Annulla ultimo
-      </Button>
+      {onAnnullaUltimo && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onAnnullaUltimo}
+          disabled={!puoAnnullare}
+          title="Rimuove l'ultimo dato inserito, riportando indietro il punteggio"
+        >
+          <Undo2 size={15} />
+          Annulla ultimo
+        </Button>
+      )}
       <Button
         variant="outline"
         size="sm"

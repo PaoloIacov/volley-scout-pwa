@@ -20,6 +20,7 @@ const BTN_PUNTO =
  */
 export default function BarraPunteggio({
   scout,
+  readOnly = false,
   onCambiaPunteggio,
   onDeltaPunteggio,
   onSelezionaSet,
@@ -52,7 +53,7 @@ export default function BarraPunteggio({
         </span>
         {scout.sets.map((set) => {
           const attivo = set.n === setAttivo.n;
-          const conElimina = scout.sets.length > 1;
+          const conElimina = !readOnly && scout.sets.length > 1;
           return (
             <div
               key={set.n}
@@ -94,75 +95,93 @@ export default function BarraPunteggio({
             </div>
           );
         })}
-        <IconButton
-          label="Aggiungi set"
-          onClick={onAggiungiSet}
-          disabled={!piuSet}
-          className="h-8 w-8 sm:h-9 sm:w-9"
-        >
-          <Plus size={15} />
-        </IconButton>
+        {!readOnly && (
+          <IconButton
+            label="Aggiungi set"
+            onClick={onAggiungiSet}
+            disabled={!piuSet}
+            className="h-8 w-8 sm:h-9 sm:w-9"
+          >
+            <Plus size={15} />
+          </IconButton>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 sm:gap-1.5">
-        {squadre.map(({ campo, label, aria }) => (
-          <div
-            key={campo}
-            className="flex items-center gap-0 rounded-xl border border-line bg-panel-2 p-0.5 sm:gap-0.5 sm:p-1"
-          >
-            <span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink-mute">
-              {label}
+        {readOnly ? (
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-panel-2 px-3 py-1.5 text-sm font-bold tabular-nums text-ink">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-mute">
+              Noi
             </span>
-            <button
-              type="button"
-              aria-label={`Togli punto a ${label}`}
-              onClick={() => onDeltaPunteggio(setAttivo.n, campo, -1)}
-              className={BTN_PUNTO}
-            >
-              −
-            </button>
-            <input
-              type="number"
-              min={0}
-              max={999}
-              inputMode="numeric"
-              aria-label={`Punteggio ${aria}`}
-              className="h-7 w-8 min-w-0 rounded-lg border-0 bg-transparent text-center text-sm font-bold text-ink outline-none transition-colors [appearance:textfield] focus:bg-panel focus:ring-2 focus:ring-accent/30 sm:h-9 sm:w-11 sm:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              value={setAttivo[campo]}
-              onChange={(e) =>
-                onCambiaPunteggio(setAttivo.n, campo, clampPunteggio(e.target.value))
-              }
-            />
-            <button
-              type="button"
-              aria-label={`Aggiungi punto a ${label}`}
-              onClick={() => onDeltaPunteggio(setAttivo.n, campo, 1)}
-              className={BTN_PUNTO}
-            >
-              +
-            </button>
+            <span>{setAttivo.nostro}</span>
+            <span className="text-ink-faint">–</span>
+            <span>{setAttivo.loro}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-mute">
+              Loro
+            </span>
           </div>
-        ))}
-        <button
-          type="button"
-          aria-label="Errore generico"
-          title="Dà un punto all'avversario e registra un errore generico, senza toccare le statistiche dei giocatori"
-          onClick={onErroreGenerico}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-ko/45 bg-ko/10 px-1.5 text-[10px] font-semibold text-ko transition-colors duration-150 hover:bg-ko/15 sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs"
-        >
-          Errore generico
-          <span className="text-[10px] font-medium opacity-70">+1 Loro</span>
-        </button>
-        <button
-          type="button"
-          aria-label="Errore avversario"
-          title="Dà un punto a noi e registra un errore avversario, senza toccare le statistiche dei giocatori"
-          onClick={onErroreAvversario}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-ok/45 bg-ok/10 px-1.5 text-[10px] font-semibold text-ok transition-colors duration-150 hover:bg-ok/15 sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs"
-        >
-          Errore avversario
-          <span className="text-[10px] font-medium opacity-70">+1 Noi</span>
-        </button>
+        ) : (
+          <>
+            {squadre.map(({ campo, label, aria }) => (
+              <div
+                key={campo}
+                className="flex items-center gap-0 rounded-xl border border-line bg-panel-2 p-0.5 sm:gap-0.5 sm:p-1"
+              >
+                <span className="px-1 text-[10px] font-semibold uppercase tracking-wider text-ink-mute">
+                  {label}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Togli punto a ${label}`}
+                  onClick={() => onDeltaPunteggio(setAttivo.n, campo, -1)}
+                  className={BTN_PUNTO}
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={0}
+                  max={999}
+                  inputMode="numeric"
+                  aria-label={`Punteggio ${aria}`}
+                  className="h-7 w-8 min-w-0 rounded-lg border-0 bg-transparent text-center text-sm font-bold text-ink outline-none transition-colors [appearance:textfield] focus:bg-panel focus:ring-2 focus:ring-accent/30 sm:h-9 sm:w-11 sm:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  value={setAttivo[campo]}
+                  onChange={(e) =>
+                    onCambiaPunteggio(setAttivo.n, campo, clampPunteggio(e.target.value))
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={`Aggiungi punto a ${label}`}
+                  onClick={() => onDeltaPunteggio(setAttivo.n, campo, 1)}
+                  className={BTN_PUNTO}
+                >
+                  +
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              aria-label="Errore generico"
+              title="Dà un punto all'avversario e registra un errore generico, senza toccare le statistiche dei giocatori"
+              onClick={onErroreGenerico}
+              className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-ko/45 bg-ko/10 px-1.5 text-[10px] font-semibold text-ko transition-colors duration-150 hover:bg-ko/15 sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs"
+            >
+              Errore generico
+              <span className="text-[10px] font-medium opacity-70">+1 Loro</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Errore avversario"
+              title="Dà un punto a noi e registra un errore avversario, senza toccare le statistiche dei giocatori"
+              onClick={onErroreAvversario}
+              className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-ok/45 bg-ok/10 px-1.5 text-[10px] font-semibold text-ok transition-colors duration-150 hover:bg-ok/15 sm:h-9 sm:gap-1.5 sm:px-2.5 sm:text-xs"
+            >
+              Errore avversario
+              <span className="text-[10px] font-medium opacity-70">+1 Noi</span>
+            </button>
+          </>
+        )}
         {stato && (
           <span
             title="Il punteggio non ha limiti: oltre il 25 si continua ai vantaggi finché non c'è uno scarto di 2 punti."

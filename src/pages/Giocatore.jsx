@@ -105,6 +105,7 @@ export default function Giocatore() {
   const nomeCompleto = `${giocatore.nome} ${giocatore.cognome}`.trim();
 
   const handleSave = (dati) => {
+    if (!isAdmin) return;
     // Prima di un eventuale cambio numero di maglia, lega gli id stabili
     // agli scout preesistenti così le statistiche storiche restano collegate.
     if (Number(dati.numeroMaglia) !== Number(giocatore.numeroMaglia) && giocatore.squadraId) {
@@ -212,12 +213,18 @@ export default function Giocatore() {
         <EmptyState
           icon={ClipboardList}
           title="Nessuna statistica disponibile"
-          description="Le statistiche compaiono quando il giocatore viene rilevato in almeno uno scout della squadra. Crea un nuovo scout oppure registra le sue azioni da una sessione esistente."
+          description={
+            isAdmin
+              ? 'Le statistiche compaiono quando il giocatore viene rilevato in almeno uno scout della squadra. Crea un nuovo scout oppure registra le sue azioni da una sessione esistente.'
+              : 'Le statistiche appariranno non appena il giocatore sarà rilevato in uno scout della squadra.'
+          }
           action={
-            <ButtonLink to="/scout/nuovo" variant="primary">
-              <ClipboardList size={16} />
-              Nuovo scout
-            </ButtonLink>
+            isAdmin && (
+              <ButtonLink to="/scout/nuovo" variant="primary">
+                <ClipboardList size={16} />
+                Nuovo scout
+              </ButtonLink>
+            )
           }
         />
       ) : (
@@ -425,13 +432,15 @@ export default function Giocatore() {
         </>
       )}
 
-      <GiocatoreForm
-        key={giocatore.id}
-        open={formOpen}
-        giocatore={giocatore}
-        onCancel={() => setFormOpen(false)}
-        onSave={handleSave}
-      />
+      {isAdmin && (
+        <GiocatoreForm
+          key={giocatore.id}
+          open={formOpen}
+          giocatore={giocatore}
+          onCancel={() => setFormOpen(false)}
+          onSave={handleSave}
+        />
+      )}
     </div>
   );
 }

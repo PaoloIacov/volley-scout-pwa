@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import App from '../App.jsx';
+import { SettingsProvider } from '../components/SettingsContext.jsx';
+import { ToastProvider } from '../components/Toast.jsx';
+import { AuthProvider } from '../components/AuthContext.jsx';
 import {
   accediUtente,
   esciUtente,
   getUtenteCorrente,
   getUtenti,
+  notificaAuth,
   registraUtente,
 } from '../services/auth.js';
 import {
@@ -215,5 +222,75 @@ describe('Fantavolley scoring, Jolly e override Admin', () => {
     const testoWA = formattaPronosticoWhatsApp(getFanta().pronostici[0], PARTITA, ROSA);
     expect(testoWA).toContain('Risultato gara: 3-2 SCONFITTA');
     expect(testoWA).toContain('Jolly: Giannini opposto e Sergio a banda');
+  });
+});
+
+describe('permessi esclusivi Admin (UI sola lettura per giocatori)', () => {
+  function renderAsGiocatore(path) {
+    registraUtente({
+      username: 'zelinotti',
+      password: 'password123',
+      nome: 'Luca',
+      cognome: 'Zelinotti',
+    });
+    notificaAuth();
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <SettingsProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ToastProvider>
+        </SettingsProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('nasconde aggiunta, importazione, modifica ed eliminazione su rosa e profilo giocatore', () => {
+    renderAsGiocatore('/squadra');
+    expect(screen.getByRole('heading', { name: 'Rosa squadra' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nuovo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Importa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Elimina' })).not.toBeInTheDocument();
+  });
+
+  it('nasconde modifica dati e nuovo scout dal profilo giocatore', () => {
+    renderAsGiocatore('/squadra/g1');
+    expect(screen.queryByRole('button', { name: 'Modifica dati' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Nuovo scout/ })).not.toBeInTheDocument();
+  });
+
+  it('nasconde modifica squadra, gestione utenti ed export su Drive in Impostazioni', () => {
+    renderAsGiocatore('/impostazioni');
+    expect(screen.queryByRole('button', { name: 'Modifica squadra' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Utenti registrati e ruoli')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Esporta su Drive/ })).not.toBeInTheDocument();
+  });
+
+  it('apre lo scout in sola lettura (senza Inserimento, Convocati, modifica punteggi o Annulla)', () => {
+    localStorage.setItem(
+      'scout',
+      JSON.stringify([
+        {
+          id: 'sc-ro',
+          squadraId: SQUADRA_ID,
+          data: '2026-12-20',
+          avversario: 'Volley Roma',
+          squadraOsservata: 'propria',
+          setCorrente: 1,
+          sets: [{ n: 1, nostro: 25, loro: 20 }],
+          azioni: [{ id: 'a1', ts: 1, set: 1, numero: 1, giocatoreId: 'g1', azione: 'attacco', esito: '#' }],
+          aggiornato: 1,
+        },
+      ]),
+    );
+    renderAsGiocatore('/scout/sc-ro');
+    expect(screen.queryByRole('radio', { name: 'Inserimento' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Riepilogo' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('button', { name: 'Convocati' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Completa scout' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aggiungi set' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Annulla ultimo' })).not.toBeInTheDocument();
   });
 });

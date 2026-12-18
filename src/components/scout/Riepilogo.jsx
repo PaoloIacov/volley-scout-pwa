@@ -148,8 +148,9 @@ export default function Riepilogo({
         </div>
         <p className="font-medium text-ink">Nessun dato rilevato</p>
         <p className="max-w-sm text-sm text-ink-mute">
-          In questo set non ci sono ancora dati. Passa alla tab Inserimento, cambia set dalla
-          barra del punteggio oppure torna qui: toccando una cella registri il dato direttamente.
+          {onRegistra
+            ? 'In questo set non ci sono ancora dati. Passa alla tab Inserimento, cambia set dalla barra del punteggio oppure torna qui: toccando una cella registri il dato direttamente.'
+            : 'In questo set non ci sono ancora dati registrati. Cambia set dalla barra del punteggio per consultare gli altri set.'}
         </p>
       </Card>
     );
@@ -167,9 +168,14 @@ export default function Riepilogo({
               <>
                 {' '}
                 · Titolari: {titolariMovimento}
-                {titolariLiberi > 0 ? ` + ${titolariLiberi} L` : ''} · tocca
-                <ArrowLeftRight size={12} className="mx-1 inline" aria-hidden="true" />
-                per sostituire
+                {titolariLiberi > 0 ? ` + ${titolariLiberi} L` : ''}
+                {puoSostituire && (
+                  <>
+                    {' · tocca'}
+                    <ArrowLeftRight size={12} className="mx-1 inline" aria-hidden="true" />
+                    per sostituire
+                  </>
+                )}
               </>
             ) : (
               <> · statistiche del set</>
@@ -377,16 +383,18 @@ export default function Riepilogo({
               {esito.breve}
             </span>
           ))}
-          <span className="inline-flex items-center gap-1 sm:ml-auto">
-            Tocca una cella per registrare
-            {inFormazione && (
-              <>
-                {' · '}
-                <ArrowLeftRight size={13} aria-hidden="true" />
-                per sostituire
-              </>
-            )}
-          </span>
+          {onRegistra && (
+            <span className="inline-flex items-center gap-1 sm:ml-auto">
+              Tocca una cella per registrare
+              {puoSostituire && (
+                <>
+                  {' · '}
+                  <ArrowLeftRight size={13} aria-hidden="true" />
+                  per sostituire
+                </>
+              )}
+            </span>
+          )}
         </div>
 
         <p className="border-t border-line bg-panel-2 px-4 py-2 text-[11px] text-ink-mute">
