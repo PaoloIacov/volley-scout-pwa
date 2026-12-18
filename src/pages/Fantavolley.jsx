@@ -1,4 +1,5 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Award,
   Calendar,
@@ -77,6 +78,7 @@ export default function Fantavolley() {
   const { utente, isAdmin } = useAuth();
   const squadra = useSquadraAttiva();
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const versioneFanta = useSyncExternalStore(subscribeFanta, getVersioneFanta, getVersioneFanta);
   const fanta = useMemo(() => {
@@ -104,6 +106,57 @@ export default function Fantavolley() {
   const [daEliminare, setDaEliminare] = useState(null);
   /** Bozza regole punteggi in tab Admin */
   const [regoleBozza, setRegoleBozza] = useState(() => fanta.regole);
+
+  // Apertura diretta da Home / Calendario: focus sulla partita e apertura
+  // immediata del form pronostico senza dover fare un secondo click.
+  const partitaQueryId = searchParams.get('partita');
+  const apriFormQuery = searchParams.get('apri') === '1';
+
+  useEffect(() => {
+    if (!partitaQueryId) return;
+    const target = partite.find((p) => String(p.id) === String(partitaQueryId));
+    setSearchParams({}, { replace: true });
+    if (!target) return;
+
+    setTab('partite');
+    setAperte((prev) => {
+      const next = new Set(prev);
+      next.add(target.id);
+      return next;
+    });
+
+    const esitoTarget = risolviEsitoPartita(target, scouts, giocatori, fanta.esitiManuali);
+    const puoModificare = isAdmin || !esitoTarget?.bloccata;
+
+    if (apriFormQuery && puoModificare && giocatori.length > 0) {
+      const mio = fanta.pronostici.find(
+        (p) =>
+          String(p.partitaId) === String(target.id) && String(p.utenteId) === String(utente?.id),
+      );
+      setFormState({
+        partita: target,
+        pronostico: mio ?? null,
+        adminMode: false,
+      });
+    }
+
+    requestAnimationFrame(() => {
+      document
+        .getElementById(`fanta-partita-${target.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [
+    partitaQueryId,
+    apriFormQuery,
+    partite,
+    scouts,
+    giocatori,
+    fanta.esitiManuali,
+    fanta.pronostici,
+    isAdmin,
+    utente?.id,
+    setSearchParams,
+  ]);
 
   const mappaGiocatori = useMemo(
     () => new Map(giocatori.map((g) => [String(g.id), g])),
@@ -280,7 +333,11 @@ export default function Fantavolley() {
                 const puoModificareMio = isAdmin || !esito?.bloccata;
 
                 return (
-                  <Card key={partita.id} className="overflow-hidden p-0">
+                  <Card
+                    key={partita.id}
+                    id={`fanta-partita-${partita.id}`}
+                    className="overflow-hidden p-0"
+                  >
                     {/* Intestazione partita: data affiancata al titolo anche su mobile */}
                     <div className="flex items-start gap-3.5 p-4 sm:p-5">
                       <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-accent-text sm:h-14 sm:w-14">

@@ -32,17 +32,25 @@ export default function Home() {
   const giocatori = getGiocatori(squadra.id);
   const partite = getPartite(squadra.id);
   const scouts = getScoutList(squadra.id);
+  const fanta = getFanta();
   const classifica = costruisciClassificaFanta({
     utenti: getUtenti(),
     giocatori,
     partite,
     scouts,
-    fanta: getFanta(),
+    fanta,
   });
   const miaRiga = classifica.find((r) => String(r.utenteId) === String(utente?.id));
 
   const todayTime = parseDate(todayISO()).getTime();
   const prossima = partite.find((p) => parseDate(p.dataISO).getTime() >= todayTime) ?? partite[0];
+  const mioPronosticoProssima = prossima
+    ? fanta.pronostici.find(
+        (p) =>
+          String(p.partitaId) === String(prossima.id) &&
+          String(p.utenteId) === String(utente?.id),
+      )
+    : null;
 
   const stats = [
     { label: 'Giocatori in rosa', value: giocatori.length, icon: Users, to: '/squadra' },
@@ -180,9 +188,15 @@ export default function Home() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-4">
-              <ButtonLink to="/fanta" variant="primary" size="sm">
+              <ButtonLink
+                to={`/fanta?partita=${encodeURIComponent(prossima.id)}&apri=1`}
+                variant="primary"
+                size="sm"
+              >
                 <Sparkles size={14} />
-                Inserisci pronostico Fantavolley
+                {mioPronosticoProssima
+                  ? 'Modifica pronostico Fantavolley'
+                  : 'Inserisci pronostico Fantavolley'}
               </ButtonLink>
               <Link
                 to="/calendario"

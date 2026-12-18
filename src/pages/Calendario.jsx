@@ -203,7 +203,7 @@ export default function Calendario() {
 
                 <div className="flex items-center gap-2 border-t border-line/70 bg-panel-2/35 px-4 py-2.5 sm:justify-end sm:px-5">
                   <ButtonLink
-                    to="/fanta"
+                    to={`/fanta?partita=${encodeURIComponent(partita.id)}&apri=1`}
                     size="sm"
                     variant="outline"
                     className="flex-1 sm:flex-none"
